@@ -1,0 +1,8 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import type { Investigation, InvestigationResults } from "@/lib/schemas";
+import { Panel } from "@/components/ui/panel";
+import { Status } from "@/components/ui/status";
+
+export function InvestigationDetail({ id }: { id: string }) { const [item, setItem] = useState<Investigation | null>(null); const [results, setResults] = useState<InvestigationResults | null>(null); const [error, setError] = useState(""); useEffect(() => { Promise.all([api.investigation(id), api.results(id)]).then(([a, b]) => { setItem(a); setResults(b); }).catch(err => setError(err instanceof Error ? err.message : "Could not load investigation")); }, [id]); if (error) return <p role="alert" className="error">{error}</p>; if (!item || !results) return <p className="muted">Loading investigation…</p>; return <><div className="detail-heading"><div><p className="eyebrow">INVESTIGATION</p><h1>{item.user_query}</h1></div><Status value={item.status}/></div><div className="detail-grid"><Panel title="Findings">{results.findings.length ? <pre>{JSON.stringify(results.findings, null, 2)}</pre> : <p className="muted">No verified findings yet.</p>}</Panel><Panel title="Visualization"><div className="chart-placeholder">Chart will appear when verified results are available.</div></Panel><Panel title="Generated SQL"><pre>{results.generated_sql ?? "No validated query generated yet."}</pre></Panel><Panel title="Evidence">{results.evidence.length ? <pre>{JSON.stringify(results.evidence, null, 2)}</pre> : <p className="muted">No numerical evidence recorded yet.</p>}</Panel></div></>; }

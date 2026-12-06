@@ -1,0 +1,3 @@
+import { Panel } from "@/components/ui/panel";
+import { EmptyState } from "@/components/ui/empty-state";
+export default function InvestigationsPage() { return <><div className="page-heading"><div><p className="eyebrow">RESEARCH HISTORY</p><h1>Investigations</h1><p>Review questions, progress, and verified results.</p></div></div><Panel title="Investigation history"><div className="filter-row"><input aria-label="Search investigations" placeholder="Search investigations" disabled/><select aria-label="Filter by status" disabled><option>All statuses</option></select></div><EmptyState title="Investigation history is coming soon" description="Search and status filters will be enabled with the investigation workflow."/></Panel></>; }

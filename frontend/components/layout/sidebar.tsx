@@ -1,0 +1,3 @@
+import Link from "next/link";
+const links = [{ href: "/dashboard", label: "Overview" }, { href: "/datasets", label: "Datasets" }, { href: "/investigations", label: "Investigations" }, { href: "/settings", label: "Settings" }];
+export function Sidebar() { return <aside className="sidebar"><Link href="/dashboard" className="brand"><span className="brand-mark">T</span> TRACE</Link><p className="side-label">WORKSPACE</p><nav>{links.map(link => <Link key={link.href} href={link.href}>{link.label}</Link>)}</nav><div className="sidebar-foot">Investigation workspace<br/><span>Foundation release · v0.1</span></div></aside>; }
