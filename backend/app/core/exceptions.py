@@ -2,6 +2,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+
 class NotReadyError(Exception):
     """A planned capability is not yet available."""
 

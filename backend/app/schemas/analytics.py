@@ -1,6 +1,7 @@
 """Typed analytical outputs for future workflow nodes."""
 from pydantic import BaseModel, Field
 
+
 class Evidence(BaseModel):
     """Numerical source and method supporting a finding."""
     source: str

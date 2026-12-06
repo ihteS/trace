@@ -1,7 +1,9 @@
 """Report HTTP endpoints."""
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.session import get_session
 from app.repositories.report_repository import ReportRepository
 from app.schemas.report import ReportRead

@@ -1,6 +1,8 @@
 """Structured JSON logging setup."""
 import logging
+
 from pythonjsonlogger.json import JsonFormatter
+
 
 def configure_logging() -> None:
     """Configure the process root logger."""

@@ -1,7 +1,9 @@
 """Report API contracts."""
 from datetime import datetime
 from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict
+
 
 class ReportRead(BaseModel):
     """Report metadata; download endpoint is future work."""

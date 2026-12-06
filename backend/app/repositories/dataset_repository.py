@@ -1,8 +1,11 @@
 """Dataset persistence operations."""
 from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.dataset import Dataset
+
 
 class DatasetRepository:
     """Store and retrieve dataset metadata."""

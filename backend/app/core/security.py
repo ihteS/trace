@@ -4,6 +4,7 @@ Add authenticated principal dependencies here before multi-user access is enable
 """
 from fastapi import HTTPException
 
+
 def require_principal() -> None:
     """Deny access until authentication and ownership checks exist."""
     raise HTTPException(status_code=501, detail="Authentication is not implemented")

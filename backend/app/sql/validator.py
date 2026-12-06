@@ -2,6 +2,7 @@
 import sqlglot
 from sqlglot import exp
 
+
 class SQLValidationError(ValueError):
     """Generated SQL violates the read-only policy."""
 

@@ -1,6 +1,7 @@
 """Shared API contracts."""
 from pydantic import BaseModel
 
+
 class MessageResponse(BaseModel):
     """Simple status message."""
     detail: str

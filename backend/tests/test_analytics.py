@@ -1,8 +1,10 @@
 """Deterministic profile and SQL gate tests."""
 import pandas as pd
 import pytest
+
 from app.data_processing.profiler import profile_frame
 from app.sql.validator import SQLValidationError, validate_select
+
 
 def test_profile_shape_and_types():
     result = profile_frame(pd.DataFrame({"count": [1, 2]}))

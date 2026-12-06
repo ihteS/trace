@@ -1,9 +1,16 @@
 """Uploaded dataset persistence."""
 import uuid
 from datetime import datetime
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, String, func
+from typing import TYPE_CHECKING
+
+from sqlalchemy import JSON, BigInteger, DateTime, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.investigation import Investigation
+
 
 class Dataset(Base):
     """Metadata and lifecycle of an uploaded dataset."""
@@ -18,5 +25,7 @@ class Dataset(Base):
     schema_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
     profiling_status: Mapped[str] = mapped_column(String(32), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
     investigations: Mapped[list["Investigation"]] = relationship(back_populates="dataset")

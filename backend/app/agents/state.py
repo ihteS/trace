@@ -1,6 +1,7 @@
 """Shared investigation state contract."""
 from typing import Any, TypedDict
 
+
 class InvestigationState(TypedDict, total=False):
     """Values exchanged by future graph nodes; outputs require evidence."""
     dataset_metadata: dict[str, Any]

@@ -1,8 +1,11 @@
 """Local upload storage boundary."""
 import uuid
 from pathlib import Path
+
 from fastapi import UploadFile
+
 from app.core.config import Settings
+
 
 class StorageService:
     """Write bounded uploads to a non-public directory."""

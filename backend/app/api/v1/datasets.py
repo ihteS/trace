@@ -1,7 +1,9 @@
 """Dataset HTTP endpoints."""
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import get_settings
 from app.db.session import get_session
 from app.repositories.dataset_repository import DatasetRepository
@@ -40,4 +42,10 @@ async def get_profile(dataset_id: UUID, session: AsyncSession = Depends(get_sess
     item = await DatasetRepository(session).get(dataset_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    return DatasetProfile(dataset_id=item.id, status=item.profiling_status, schema_metadata=item.schema_metadata, row_count=item.row_count, column_count=item.column_count)
+    return DatasetProfile(
+        dataset_id=item.id,
+        status=item.profiling_status,
+        schema_metadata=item.schema_metadata,
+        row_count=item.row_count,
+        column_count=item.column_count,
+    )

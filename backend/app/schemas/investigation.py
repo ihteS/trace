@@ -1,7 +1,9 @@
 """Investigation API contracts."""
 from datetime import datetime
 from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
+
 
 class InvestigationCreate(BaseModel):
     """Start a dataset investigation."""

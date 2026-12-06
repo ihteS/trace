@@ -1,7 +1,10 @@
 """Investigation persistence operations."""
 from uuid import UUID
+
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.investigation import Investigation
+
 
 class InvestigationRepository:
     """Store and retrieve investigation state."""
