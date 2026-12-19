@@ -10,9 +10,9 @@ See [architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [schema](docs/DATA
 
 ## Prerequisites and local setup
 
-Python 3.12+, Node 20+, npm, and Docker Compose. Copy `.env.example` to `.env`, replace the sample database password and matching URL, then run `docker compose up --build`. Open `http://localhost:3000`; API docs are at `http://localhost:8000/docs`. Database tables require a first Alembic revision: create it and run `alembic upgrade head` from `backend` before using dataset persistence.
+Python 3.12+, Node 20+, npm, and Docker Compose. Copy `.env.example` to `.env`, replace the sample database password and matching URL, then run `docker compose up --build`. Run `alembic upgrade head` from `backend` with the configured database URL before using dataset persistence. Open `http://localhost:3000`; API docs are at `http://localhost:8000/docs`.
 
-For separate development: run `scripts/setup.ps1` on Windows or `scripts/setup.sh` on Unix, set a local `DATABASE_URL`, then run `uvicorn app.main:app --reload` from `backend` and `npm run dev` from `frontend`. Set `NEXT_PUBLIC_API_BASE_URL` for browser API access. All settings are listed in `.env.example`; do not commit `.env`.
+For separate development: run `scripts/setup.ps1` on Windows or `scripts/setup.sh` on Unix, set a local `DATABASE_URL`, then run `python -m app` on Windows or `uvicorn app.main:app --reload` on Unix from `backend`, and `npm run dev` from `frontend`. The Windows launcher selects the event loop required by async Psycopg. Set `NEXT_PUBLIC_API_BASE_URL` for browser API access. All settings are listed in `.env.example`; do not commit `.env`.
 
 ## Tests
 
@@ -20,4 +20,4 @@ Run `make test` and `make lint`, or run `python -m pytest` and `ruff check .` in
 
 ## Current implementation status
 
-The health endpoint, upload storage boundary, metadata models, repository CRUD foundation, frontend shell, and deterministic profile helper exist. Database migration and profiling job are pending. Investigation submission returns 501 until a real queue and workflow exist. No AI findings, report, authentication, or isolated SQL execution are claimed as implemented. The dashboard uses dashes where live totals are unavailable.
+The health endpoint, upload storage boundary, metadata models, initial database migration, repository CRUD foundation, frontend shell, and deterministic profile helper exist. The profiling job is pending. Investigation submission returns 501 until a real queue and workflow exist. No AI findings, report, authentication, or isolated SQL execution are claimed as implemented. The dashboard uses dashes where live totals are unavailable.

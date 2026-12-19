@@ -23,7 +23,7 @@ class Dataset(Base):
     row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     column_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     schema_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
-    profiling_status: Mapped[str] = mapped_column(String(32), default="pending")
+    profiling_status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
