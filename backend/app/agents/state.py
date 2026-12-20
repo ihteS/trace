@@ -5,7 +5,7 @@ from typing import Any, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.analytics import AnalysisPlan, Evidence, Finding, Metric, Operator
+from app.schemas.analytics import AnalysisPlan, Chart, Evidence, Finding, Metric, Operator
 from app.schemas.dataset import ProfileMetadata
 
 
@@ -39,7 +39,7 @@ class InvestigationState(TypedDict, total=False):
     query_results: list[dict[str, Any]]
     statistical_results: dict[str, Any]
     ml_results: dict[str, Any]
-    visualizations: list[dict[str, Any]]
+    visualizations: list[Chart]
     evidence: list[dict[str, Any]]
     findings: list[dict[str, Any]]
     validation_errors: list[str]

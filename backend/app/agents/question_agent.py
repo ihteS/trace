@@ -2,6 +2,7 @@
 
 import re
 
+from app.agents.compound import compound_plan
 from app.agents.plan_checks import validate_proposal
 from app.agents.state import InvestigationState
 from app.llm import provider
@@ -30,7 +31,7 @@ SIMPLE = re.compile(
 )
 UNSUPPORTED = re.compile(
     r"\b(why|predict\w*|forecast\w*|cause\w*|correlat\w*|percent\w*|ratio|trend\w*|growth|"
-    r"between|versus|vs|yesterday|tomorrow|last month|last year|this year|ignore|execute|sql|python)\b|%",
+    r"yesterday|tomorrow|last month|last year|this year|ignore|execute|sql|python)\b|%",
     re.I,
 )
 
@@ -58,12 +59,15 @@ def run(state: InvestigationState) -> InvestigationState:
     profile = state["profile"]
     if not query or "\x00" in query:
         raise ValueError("Please enter a question.")
+    query = re.sub(r"\s+(?:and (?:show|draw|plot)(?: me)? |as |with )(?:a )?(?:bar )?chart$", "", query, flags=re.I)
     direct = _simple(profile, query)
     if direct:
         return {"plan": direct}
     without_comparisons = re.sub(r"\bor equal to\b", "", query, flags=re.I)
-    if UNSUPPORTED.search(query) or re.search(r"\b(and|or)\b", without_comparisons, re.I):
-        raise ValueError("Ask for one measured statistic, optionally grouped or filtered by one condition.")
+    if UNSUPPORTED.search(query):
+        raise ValueError("Try comparing measured totals, averages, counts or other descriptive statistics.")
+    if re.search(r"\b(and|or|versus|vs|between|where|plot|chart|graph)\b|,", without_comparisons, re.I):
+        return {"plan": compound_plan(query, profile)}
     if not any(c.dtype == "number" for c in profile.columns) and re.search(
         r"\b(sum|total of|average|median|minimum|maximum)\b", query, re.I
     ):

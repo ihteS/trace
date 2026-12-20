@@ -52,15 +52,11 @@ async def get_investigation(investigation_id: UUID, session: AsyncSession = Depe
 
 
 @router.get("/{investigation_id}/results", response_model=InvestigationResults)
-async def get_results(investigation_id: UUID, session: AsyncSession = Depends(get_session)) -> InvestigationResults:
+async def get_results(
+    investigation_id: UUID, service: InvestigationService = Depends(get_service)
+) -> InvestigationResults:
     """Return only persisted findings; no fabricated output."""
-    item = await InvestigationRepository(session).get(investigation_id)
+    item = await service.results(investigation_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Investigation not found")
-    return InvestigationResults(
-        investigation_id=item.id,
-        status=item.status,
-        findings=item.findings,
-        analysis=item.workflow_state.get("analysis"),
-        evidence=item.workflow_state.get("evidence", []),
-    )
+    return item

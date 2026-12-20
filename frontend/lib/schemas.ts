@@ -21,13 +21,17 @@ export const investigationSchema = z.object({
   status: z.string(), created_at: z.string(),
 });
 export const investigationListSchema = z.object({ items: z.array(investigationSchema) });
+const metricSchema = z.enum(["sum", "mean", "median", "min", "max", "rows", "count", "unique", "missing", "columns"]);
+const conditionSchema = z.object({
+  column: z.string(), operator: z.enum(["eq", "ne", "gt", "ge", "lt", "le"]), value: z.string(),
+});
 const analysisSchema = z.object({
   plan: z.object({
-    metric: z.enum(["sum", "mean", "median", "min", "max", "rows", "count", "unique", "missing", "columns"]),
+    metric: metricSchema,
     column: z.string().nullable(), group: z.string().nullable(),
-    condition: z.object({
-      column: z.string(), operator: z.enum(["eq", "ne", "gt", "ge", "lt", "le"]), value: z.string(),
-    }).nullable(),
+    measures: z.array(z.object({metric: metricSchema, column: z.string().nullable()})).min(1).max(4),
+    condition: conditionSchema.nullable(),
+    filters: z.array(conditionSchema).max(8), filter_mode: z.enum(["all", "any"]),
     direction: z.enum(["asc", "desc"]), limit: z.number().int().min(1).max(20), planner: z.string(),
   }),
   sha256: z.string(), dataset_rows: z.number(), matched_rows: z.number(), group_count: z.number(),
@@ -39,9 +43,12 @@ export const investigationResultsSchema = z.object({
   evidence: z.array(z.object({
     id: z.string(), source: z.string(), column: z.string().nullable(), metric: z.string(),
     value: z.string(), rows: z.number(), missing: z.number(),
+    measure_index: z.number().int().min(0).max(3),
     group_value: z.string().nullable(), record_numbers: z.array(z.number()),
   })),
-  visualizations: z.array(z.record(z.unknown())),
+  visualizations: z.array(z.object({
+    kind: z.enum(["groups", "comparison", "coverage"]), evidence_ids: z.array(z.string()).min(1).max(20),
+  })),
 });
 export const reportSchema = z.object({ id: z.string().uuid(), investigation_id: z.string().uuid(), report_format: z.string(), status: z.string(), created_at: z.string() });
 export type Dataset = z.infer<typeof datasetSchema>;

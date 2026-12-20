@@ -34,7 +34,19 @@ Alternatively, in separate terminals run `.\.venv\Scripts\python.exe -m app` ins
 
 The model receives the question, column names and types locally. It cannot run generated SQL or code. Exact shortcuts such as **How many rows?** and **Average of sales** skip inference. Each new answer reads the original file again. Keep uploaded files in place. The default Docker image lacks the optional local runtime and weights.
 
-One question can use one statistic, one grouping and one filter. Supported measures include counts, distinct counts, missing values, totals, means, medians and extrema. Numeric measures exclude blank cells. Means use up to 15 significant digits. Text filters ignore case, while grouping and distinct counts preserve it. Grouped answers show at most 20 measured groups. Ask about one metric at a time. Ambiguous language can be misinterpreted. Forecasts, causal explanations, joins and report downloads remain outside this workflow.
+### Comparing metrics and filtering records
+
+Try questions like these with your column names.
+
+- Compare total sales and average profit by product where region is West and sales are above 100.
+- Show average and median sales by region where status is Shipped or status is Delivered.
+- Top 5 products by total revenue and row count where date between 2025-01-01 and 2025-03-31.
+
+Ask for up to four measures, one grouping column and eight shared filter conditions. Join conditions with either **and** or **or**. Mixed logic and parentheses require separate questions. Inclusive ranges count as two conditions. Use YYYY-MM-DD for date comparisons. Text filters ignore case, while grouping and distinct counts preserve it. Numeric measures exclude blank cells and means use up to 15 significant digits.
+
+TRACE matches explicit clauses to the schema and uses local AI to interpret less structured language. Check the selected measures and conditions in the answer. The first metric determines which groups appear, up to 20 groups with a measured value. Each grouped chart uses its own scale. Sorting changes the order of those groups together. Missing values appear as gaps. Select a bar to jump to the exact value and record references. A filtered single measure shows the share of source rows that matched.
+
+Forecasts, causal explanations, joins and report downloads remain outside this workflow.
 
 ## Security and architecture
 

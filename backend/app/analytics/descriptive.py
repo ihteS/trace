@@ -4,6 +4,7 @@ import operator
 from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal, InvalidOperation, localcontext
 from statistics import median
 
@@ -79,32 +80,41 @@ def _matches(value: str, condition: Condition, numeric: bool) -> bool:
     compare = OPERATORS[condition.operator]
     if numeric:
         return compare(Decimal(value), Decimal(condition.value))
+    if condition.operator not in {"eq", "ne"}:
+        try:
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError("Ordered text comparisons require dates in YYYY-MM-DD format.") from exc
+        return compare(parsed, date.fromisoformat(condition.value))
     return compare(value.casefold(), condition.value.casefold())
 
 
-def _scan(state: InvestigationState, plan: AnalysisPlan) -> dict[str | None, Bucket]:
+def _scan(state: InvestigationState, plan: AnalysisPlan) -> dict[str | None, list[Bucket]]:
     fields = {col.name: col.dtype for col in state["profile"].columns}
-    grouped: dict[str | None, Bucket] = defaultdict(Bucket)
-    condition = plan.condition
+    grouped: dict[str | None, list[Bucket]] = defaultdict(lambda: [Bucket() for _ in plan.measures])
+    combine = all if plan.filter_mode == "all" else any
     with closing(records(state["path"])) as source:
         headers = next(source)
         if headers != list(fields):
             raise ValueError("The source headers changed. Please upload the file again.")
         offsets = {name: i for i, name in enumerate(headers)}
         for index, row in enumerate(source, 1):
-            if condition and not _matches(
-                row[offsets[condition.column]], condition, fields[condition.column] == "number"
+            if plan.filters and not combine(
+                _matches(row[offsets[c.column]], c, fields[c.column] == "number") for c in plan.filters
             ):
                 continue
             key = row[offsets[plan.group]] if plan.group else None
             if key and len(key) > 512:
                 raise ValueError("Choose a grouping column with shorter labels.")
-            value = row[offsets[plan.column]] if plan.column else "1"
-            grouped[key].add(value, index, plan.metric)
+            for bucket, measure in zip(grouped[key], plan.measures, strict=True):
+                value = row[offsets[measure.column]] if measure.column else "1"
+                bucket.add(value, index, measure.metric)
         if index != state["profile"].row_count:
             raise ValueError("The source record count changed. Please upload the file again.")
     if not grouped:
-        raise ValueError("No records matched that condition. Check its value and spelling.")
+        raise ValueError("No records matched these filters. Check the values and spelling.")
     return grouped
 
 
@@ -123,36 +133,47 @@ def calculate(state: InvestigationState) -> InvestigationState:
     except (OSError, InvalidOperation) as exc:
         raise ValueError("The source file is unavailable or has changed. Upload it again.") from exc
 
-    numeric = any(c.name == plan.column and c.dtype == "number" for c in profile.columns)
+    numeric = {c.name for c in profile.columns if c.dtype == "number"}
     ranked = []
     with localcontext() as context:
         context.prec = 280
-        for label, bucket in buckets.items():
-            value = bucket.measure(plan.metric, len(profile.columns), numeric)
+        for label, group in buckets.items():
+            value = group[0].measure(plan.metric, len(profile.columns), plan.column in numeric)
             if value is not None:
                 ranked.append((label, value))
     if not ranked:
         raise ValueError("There are no nonempty numeric values for this question.")
     ranked.sort(key=lambda pair: pair[1], reverse=plan.direction == "desc")
     evidence = []
-    for i, (label, value) in enumerate(ranked[: plan.limit], start=1):
-        bucket = buckets[label]
-        evidence.append(
-            Evidence(
-                id=f"E{i}",
-                source=state["filename"],
-                metric=LABELS[plan.metric],
-                value=value,
-                column=plan.column,
-                rows=bucket.rows,
-                missing=bucket.rows - len(bucket.values),
-                group_value=label,
-                record_numbers=bucket.examples,
-            )
-        )
+    with localcontext() as context:
+        context.prec = 280
+        for index, measure in enumerate(plan.measures):
+            for label, primary in ranked[: plan.limit]:
+                bucket = buckets[label][index]
+                value = (
+                    primary
+                    if index == 0
+                    else bucket.measure(measure.metric, len(profile.columns), measure.column in numeric)
+                )
+                if value is None:
+                    continue
+                evidence.append(
+                    Evidence(
+                        id=f"E{len(evidence) + 1}",
+                        source=state["filename"],
+                        metric=LABELS[measure.metric],
+                        value=value,
+                        column=measure.column,
+                        rows=bucket.rows,
+                        missing=bucket.rows - len(bucket.values),
+                        measure_index=index,
+                        group_value=label,
+                        record_numbers=bucket.examples,
+                    )
+                )
     return {
         "measurements": evidence,
-        "matched_rows": sum(b.rows for b in buckets.values()),
+        "matched_rows": sum(group[0].rows for group in buckets.values()),
         "group_count": len(ranked),
         "sha256": checksum,
     }

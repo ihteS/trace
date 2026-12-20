@@ -74,6 +74,100 @@ async def test_round_trip(client, extension):
     assert len((await client.get(f"{BASE}/investigations")).json()["items"]) == 8
 
 
+async def _comparison(client, question):
+    source = (
+        b"Region,Product,Sales,Profit,Status,Date\n"
+        b"East,A,10,3,Paid,2025-01-01\n"
+        b"East,B,30,-1,Paid,2025-01-02\n"
+        b"West,A,18,7,Paid,2025-01-03\n"
+        b"West,B,90,80,Returned,2025-02-01\n"
+        b"North,A,5,,Paid,2025-02-02\n"
+    )
+    uploaded = await client.post(f"{BASE}/datasets/upload", files={"file": ("orders.csv", source)})
+    created = await _ask(client, uploaded.json()["id"], question)
+    assert created.status_code == 201, created.text
+    url = f"{BASE}/investigations/{created.json()['id']}/results"
+    results = (await client.get(url)).json()
+    assert results == (await client.get(url)).json()
+    return results
+
+
+async def test_aligned_rankings_with_different_winners(client):
+    results = await _comparison(
+        client, "Compare total sales and average profit by region where status is paid and sales >= 10"
+    )
+    assert results["analysis"]["matched_rows"] == 3
+    assert [(e["group_value"], e["value"]) for e in results["evidence"]] == [
+        ("East", "40"),
+        ("West", "18"),
+        ("East", "1"),
+        ("West", "7"),
+    ]
+    assert "East" in results["findings"][0]["claim"]
+    assert "West" in results["findings"][1]["claim"]
+    assert results["visualizations"] == [
+        {"kind": "groups", "evidence_ids": ["E1", "E2"]},
+        {"kind": "groups", "evidence_ids": ["E3", "E4"]},
+    ]
+
+
+@pytest.mark.parametrize(
+    "question,values,kind",
+    [
+        ("Compare average and median sales where sales between 10 and 30", ["19.3333333333333", "18"], "comparison"),
+        ("Show total sales vs profit where region is East or region is North", ["45", "2"], "comparison"),
+        ("How many rows have sales > 10 and profit < 8?", ["2"], "coverage"),
+        ("How many sales are over 5 and less than 20?", ["2"], "coverage"),
+        ("Count rows where Date between 2025-01-02 and 2025-02-01", ["3"], "coverage"),
+        ("Compare sales and profit in East vs West by region", ["108", "40", "87", "2"], "groups"),
+        ("Count rows where date >= 2025-01-02 and date before 2025-02-01", ["2"], "coverage"),
+        ("What are the top 2 regions by sales and profit where status = paid?", ["40", "18", "2", "7"], "groups"),
+        ("Plot total sales and mean profit by region where status is paid", ["40", "18", "5", "1", "7"], "groups"),
+        (
+            "Average sales, minimum profit and row count for status is paid and product is B",
+            ["30", "-1", "1"],
+            "comparison",
+        ),
+        ("For status is paid and sales < 20, compare sales and profit", ["33", "10"], "comparison"),
+    ],
+)
+async def test_comparisons(client, question, values, kind):
+    result = await _comparison(client, question)
+    assert [e["value"] for e in result["evidence"]] == values
+    assert result["visualizations"][0]["kind"] == kind
+    assert {i for chart in result["visualizations"] for i in chart["evidence_ids"]} == {
+        e["id"] for e in result["evidence"]
+    }
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Sales where Region is East and Product is A or Product is B",
+        "Total sales where Region is East and Unknown = West",
+        "Sales where Sales above 10 and Sales below 5",
+        "Compare total sales and average region",
+        "Sales where Sales > 5 and Sales > bananas",
+        "Average, sum, max, min and median sales",
+        "Sales where Region = East and Region = West",
+        "Sales where Sales between 5 and 40 or Product is X",
+    ],
+)
+async def test_invalid_compound_questions_are_not_saved(client, question):
+    result = await _ask(client, await _sales(client), question)
+    assert result.status_code == 422, result.text
+    assert not (await client.get(f"{BASE}/investigations")).json()["items"]
+
+
+def test_unreferenced_chart_rejected():
+    with pytest.raises(ValueError, match="Missing evidence for chart"):
+        InvestigationResults(
+            investigation_id=uuid4(),
+            status="complete",
+            visualizations=[{"kind": "groups", "evidence_ids": ["missing"]}],
+        )
+
+
 @pytest.mark.parametrize(
     "name,data",
     [
@@ -103,7 +197,7 @@ async def test_file_limit(client, tmp_path, monkeypatch):
 
 async def test_unsupported_questions_create_no_findings(client):
     upload = await client.post(f"{BASE}/datasets/upload", files={"file": ("x.csv", b"city\nLondon")})
-    for question in ["average city", "sum population", "count city where city=London or city=Paris", "predict sales"]:
+    for question in ["average city", "sum population", "count city where city=London or city=", "predict sales"]:
         body = {"dataset_id": upload.json()["id"], "question": question}
         assert (await client.post(f"{BASE}/investigations", json=body)).status_code == 422
     body = {"dataset_id": str(uuid4()), "question": "How many rows?"}
@@ -180,6 +274,15 @@ async def test_model_unavailable(client, monkeypatch):
     dataset_id = await _sales(client)
     assert (await _ask(client, dataset_id, "Which region has the most sales?")).status_code == 503
     assert (await _ask(client, dataset_id, "Average of Sales")).status_code == 201
+
+
+async def test_inferred_filter_preserves_other_conditions(client, monkeypatch):
+    region = Proposal(metric="rows", column="", group="", filter_column="Region", operator="eq", value="West")
+    monkeypatch.setattr(provider, "propose", lambda *_: region)
+    results = await _comparison(client, "Compare sales and profit in the West where status is paid and sales > 10")
+    assert [e["value"] for e in results["evidence"]] == ["18", "7"]
+    assert results["analysis"]["plan"]["planner"] == provider.MODEL_ID
+    assert len(results["analysis"]["plan"]["filters"]) == 3
 
 
 @pytest.mark.skipif(not provider.WEIGHTS.exists(), reason="Optional local AI weights are not installed")

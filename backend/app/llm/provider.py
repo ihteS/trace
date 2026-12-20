@@ -1,5 +1,6 @@
 """Local CPU inference. The model can select operations, never execute them."""
 
+import atexit
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -29,7 +30,7 @@ def _load():
     try:
         from llama_cpp import Llama
 
-        return Llama(
+        model = Llama(
             model_path=str(WEIGHTS),
             chat_format="chatml",
             verbose=False,
@@ -38,6 +39,8 @@ def _load():
             n_batch=512,
             seed=42,
         )
+        atexit.register(model.close)
+        return model
     except (ImportError, RuntimeError, OSError, ValueError) as exc:
         raise ModelUnavailable("Could not load the local AI engine. Check the local AI setup.") from exc
 

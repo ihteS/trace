@@ -1,6 +1,6 @@
 """Investigation graph nodes."""
 
-from app.agents import question_agent, statistics_agent, verification_agent
+from app.agents import question_agent, statistics_agent, verification_agent, visualization_agent
 from app.agents.state import InvestigationState
 
 
@@ -17,3 +17,8 @@ def statistics_node(state: InvestigationState) -> InvestigationState:
 def verification_node(state: InvestigationState) -> InvestigationState:
     """Derive the final claim from numerical evidence."""
     return verification_agent.run(state)
+
+
+def visualization_node(state: InvestigationState) -> InvestigationState:
+    """Select charts for the verified results."""
+    return visualization_agent.run(state)

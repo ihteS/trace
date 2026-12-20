@@ -14,6 +14,10 @@ body { font-family: "Segoe UI", Arial, sans-serif; }
 .row-main { grid-template-columns: minmax(0, 1fr); }
 .filter-row { margin-bottom: 16px; }
 .filter-row input { color: var(--text); font-size: 14px; }
+.question textarea { min-width: 0; flex: 1; resize: vertical; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #20242a; font-size: 15px; line-height: 1.5; }
+.question textarea::placeholder { color: #9ba5b0; }
+.question .button { align-self: center; }
+@media (max-width:650px) { .question .button { width: 100%; } .question textarea { min-height: 94px; } }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .stack .panel { min-height: 0; }

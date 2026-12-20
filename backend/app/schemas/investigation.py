@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.analytics import AnalysisTrace, Evidence, Finding
+from app.schemas.analytics import AnalysisTrace, Chart, Evidence, Finding
 
 
 class InvestigationCreate(BaseModel):
@@ -41,12 +41,16 @@ class InvestigationResults(BaseModel):
     analysis: AnalysisTrace | None = None
     findings: list[Finding] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
-    visualizations: list[dict] = Field(default_factory=list)
+    visualizations: list[Chart] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_references(self) -> "InvestigationResults":
         """Never return a finding with missing evidence."""
         ids = {item.id for item in self.evidence}
+        if len(ids) != len(self.evidence):
+            raise ValueError("Duplicate evidence identifier")
+        if any(not ids.issuperset(chart.evidence_ids) for chart in self.visualizations):
+            raise ValueError("Missing evidence for chart")
         if any(not ids.issuperset(finding.evidence_ids) for finding in self.findings):
             raise ValueError("Missing evidence for finding")
         return self

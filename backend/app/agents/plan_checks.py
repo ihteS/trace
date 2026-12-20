@@ -8,7 +8,7 @@ from app.llm.provider import MODEL_ID
 from app.schemas.analytics import AnalysisPlan, Condition
 from app.schemas.dataset import ProfileMetadata
 
-CLARIFY = "I couldn't match that question safely. Name the measure and column, and use one condition at most."
+CLARIFY = "I couldn't match that question safely. Name each measure and use ‘where’ before filters."
 COMPARISONS = {
     "ge": r"at least|greater than or equal to|>=",
     "le": r"at most|less than or equal to|<=",
