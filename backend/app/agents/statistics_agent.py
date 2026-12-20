@@ -1,12 +1,9 @@
-"""Calculate appropriate statistical tests.
-
-Implementation is intentionally deferred.
-"""
-
+"""Calculate answers from the validated source records."""
 
 from app.agents.state import InvestigationState
+from app.analytics.descriptive import calculate
 
 
 def run(state: InvestigationState) -> InvestigationState:
-    """Raise until this capability has a verified implementation."""
-    raise NotImplementedError("Calculate appropriate statistical tests is not implemented")
+    """Produce numerical evidence using only the checked plan."""
+    return calculate(state)

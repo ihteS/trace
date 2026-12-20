@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-python -m venv backend/.venv
+py -3.12 -m venv backend/.venv
 & backend/.venv/Scripts/python.exe -m pip install -e 'backend[dev]'
 Push-Location frontend
 try { npm install } finally { Pop-Location }

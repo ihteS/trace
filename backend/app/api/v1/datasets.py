@@ -15,7 +15,7 @@ router = APIRouter(prefix="/datasets", tags=["datasets"])
 
 @router.post("/upload", response_model=DatasetRead, status_code=201)
 async def upload_dataset(file: UploadFile = File(...), session: AsyncSession = Depends(get_session)) -> DatasetRead:
-    """Store an uploaded CSV or Excel file for later profiling."""
+    """Store and profile an uploaded CSV or Excel file."""
     try:
         item = await DatasetService(DatasetRepository(session), StorageService(get_settings())).upload(file)
     except ValueError as exc:
@@ -38,14 +38,14 @@ async def get_dataset(dataset_id: UUID, session: AsyncSession = Depends(get_sess
 
 @router.get("/{dataset_id}/profile", response_model=DatasetProfile)
 async def get_profile(dataset_id: UUID, session: AsyncSession = Depends(get_session)) -> DatasetProfile:
-    """Return actual profile state; profiling worker is future work."""
+    """Return the persisted profile, if available."""
     item = await DatasetRepository(session).get(dataset_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return DatasetProfile(
         dataset_id=item.id,
         status=item.profiling_status,
-        schema_metadata=item.schema_metadata,
+        schema_metadata=item.schema_metadata or None,
         row_count=item.row_count,
         column_count=item.column_count,
     )

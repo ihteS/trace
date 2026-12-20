@@ -1,23 +1,47 @@
 # TRACE
 
-TRACE is a planned autonomous AI data investigation platform. This repository is its production-oriented foundation, not a finished investigator. It will accept CSV and Excel data, profile it, answer questions with validated SQL and statistics, evaluate ML models, verify claims against evidence, and produce reports.
+TRACE is a single-user data investigation workspace. Upload a CSV or Excel file, inspect its profile and ask a question in English. TRACE uses a local language model to plan a calculation, checks the plan against the available columns, then calculates the answer from the file. Answers, calculation details and numerical evidence are stored together in PostgreSQL.
 
-## Architecture and stack
+## Local setup on Windows
 
-The `frontend` Next.js App Router application talks to the `backend` FastAPI modular monolith. PostgreSQL with pgvector holds metadata and future retrieval vectors. Redis and RQ will run background work. LangGraph coordinates agents; LiteLLM will abstract model providers, including local Ollama. Analysis packages include Pandas, Polars, NumPy, SciPy, scikit-learn, XGBoost, and SQLGlot. MLflow and Langfuse are optional future integrations.
+Use Python 3.12, Node 20+, npm and a running PostgreSQL instance. Run `./scripts/setup.ps1` from the project root to install the dependencies. Set `DATABASE_URL` in `backend/.env` to a local SQLAlchemy connection URL using the `postgresql+psycopg` driver. Keep credentials out of Git. The root `.env` is for Docker Compose.
 
-See [architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [schema](docs/DATABASE_SCHEMA.md), and [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+For local AI, install the CPU runtime and download the pinned 1.12 GB Qwen2.5 1.5B Instruct model once. The download script verifies the publisher's file checksum before installing the weights under `storage/models`. These steps are already complete on this workstation.
 
-## Prerequisites and local setup
+```powershell
+.\backend\.venv\Scripts\python.exe -m pip install --only-binary=:all: --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.18
+.\backend\.venv\Scripts\python.exe scripts/download_model.py
+```
 
-Python 3.12+, Node 20+, npm, and Docker Compose. Copy `.env.example` to `.env`, replace the sample database password and matching URL, then run `docker compose up --build`. Run `alembic upgrade head` from `backend` with the configured database URL before using dataset persistence. Open `http://localhost:3000`; API docs are at `http://localhost:8000/docs`.
+Apply migrations once and after schema changes.
 
-For separate development: run `scripts/setup.ps1` on Windows or `scripts/setup.sh` on Unix, set a local `DATABASE_URL`, then run `python -m app` on Windows or `uvicorn app.main:app --reload` on Unix from `backend`, and `npm run dev` from `frontend`. The Windows launcher selects the event loop required by async Psycopg. Set `NEXT_PUBLIC_API_BASE_URL` for browser API access. All settings are listed in `.env.example`; do not commit `.env`.
+```powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+Pop-Location
+```
+
+Start the workspace from the project root with `.\scripts\run-local.ps1`. Open [TRACE](http://127.0.0.1:3000) or [API docs](http://127.0.0.1:8000/docs). Press Ctrl+C in the launch terminal to stop both servers.
+
+Alternatively, in separate terminals run `.\.venv\Scripts\python.exe -m app` inside `backend` and `npm run dev -- -H 127.0.0.1` inside `frontend`. The Windows API launcher selects a Psycopg-compatible event loop. For other platforms use Python 3.12 with `pip install -e '.[dev]'` in the backend virtual environment and `npm install` inside the frontend directory.
+
+## Try an investigation
+
+1. Select **Upload dataset**. Use a UTF-8 comma-separated CSV or the first worksheet of an XLSX or XLS file. Give each column a unique name and paste Excel formulas as values. XLSX formula cells are rejected. Legacy XLS reads cached values.
+2. Inspect the profile. The default upload cap is 25 MB. The parser accepts up to 100,000 data rows, 256 columns and two million data cells. It ignores fully blank rows, trims whitespace and treats empty cells as missing. Numbers must use a decimal point without thousands separators. Mixed text and numbers produce a text column.
+3. Try **Which region has the highest total sales?**, **Compare average sales by product**, **How many sales were over 100?**, **How much did we sell in the West?** or **How many distinct products are there?** Substitute your column names. Inspect the selected metric, grouping and filter to check the interpretation.
+4. Reopen an answer from **Investigations**. The evidence table includes measurements, row counts, missing counts and up to three record numbers per result. Record numbers count nonblank rows after the header, starting at 1. The calculation panel identifies the source file by SHA-256. Uploads made before file checksums were introduced have a fingerprint from the investigation run only.
+
+The model receives the question, column names and types locally. It cannot run generated SQL or code. Exact shortcuts such as **How many rows?** and **Average of sales** skip inference. Each new answer reads the original file again. Keep uploaded files in place. The default Docker image lacks the optional local runtime and weights.
+
+One question can use one statistic, one grouping and one filter. Supported measures include counts, distinct counts, missing values, totals, means, medians and extrema. Numeric measures exclude blank cells. Means use up to 15 significant digits. Text filters ignore case, while grouping and distinct counts preserve it. Grouped answers show at most 20 measured groups. Ask about one metric at a time. Ambiguous language can be misinterpreted. Forecasts, causal explanations, joins and report downloads remain outside this workflow.
+
+## Security and architecture
+
+Keep both servers on loopback and use trusted local files. Authentication, dataset ownership, malware screening and a separate parser sandbox remain future work. Uploaded files are retained in the configured upload directory. See [security](docs/SECURITY.md), [architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [schema](docs/DATABASE_SCHEMA.md) and [roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+
+The optional Docker Compose configuration uses a separate database. Copy `.env.example` to `.env`, replace the sample password and corresponding URL, run `docker compose up --build -d`, then `docker compose exec backend alembic upgrade head`.
 
 ## Tests
 
-Run `make test` and `make lint`, or run `python -m pytest` and `ruff check .` in `backend`, plus `npm run typecheck`, `npm run lint`, and `npm test` in `frontend`.
-
-## Current implementation status
-
-The health endpoint, upload storage boundary, metadata models, initial database migration, repository CRUD foundation, frontend shell, and deterministic profile helper exist. The profiling job is pending. Investigation submission returns 501 until a real queue and workflow exist. No AI findings, report, authentication, or isolated SQL execution are claimed as implemented. The dashboard uses dashes where live totals are unavailable.
+In the backend virtual environment run `python -m pytest` and `ruff check .` inside `backend`. In `frontend` run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Stop the frontend server before rebuilding.

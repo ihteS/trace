@@ -1,14 +1,22 @@
-"""Initial LangGraph topology; invocation currently raises explicitly."""
+"""Bounded descriptive investigation workflow."""
+
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.state import InvestigationState
-from app.workflows.nodes import profile_node
+from app.workflows.nodes import question_node, statistics_node, verification_node
 
 
 def build_graph():
-    """Build a graph with a single unimplemented profile node."""
+    """Compile planning, bounded computation and evidence verification."""
     graph = StateGraph(InvestigationState)
-    graph.add_node("profile", profile_node)
-    graph.add_edge(START, "profile")
-    graph.add_edge("profile", END)
+    graph.add_node("plan_question", question_node)
+    graph.add_node("statistics", statistics_node)
+    graph.add_node("verify", verification_node)
+    graph.add_edge(START, "plan_question")
+    graph.add_edge("plan_question", "statistics")
+    graph.add_edge("statistics", "verify")
+    graph.add_edge("verify", END)
     return graph.compile()
+
+
+investigation_graph = build_graph()

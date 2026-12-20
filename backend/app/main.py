@@ -10,9 +10,12 @@ from app.core.logging import configure_logging
 configure_logging()
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.1.0")
+origins = [origin.strip() for origin in settings.cors_origins.split(",")]
+if "http://localhost:3000" in origins:
+    origins.append("http://127.0.0.1:3000")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins.split(","),
+    allow_origins=origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],

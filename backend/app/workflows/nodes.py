@@ -1,8 +1,19 @@
-"""Graph node entry points; analysis nodes are not implemented."""
-from app.agents import profiler_agent
+"""Investigation graph nodes."""
+
+from app.agents import question_agent, statistics_agent, verification_agent
 from app.agents.state import InvestigationState
 
 
-def profile_node(state: InvestigationState) -> InvestigationState:
-    """Call the profiling agent when implemented."""
-    return profiler_agent.run(state)
+def question_node(state: InvestigationState) -> InvestigationState:
+    """Select and validate one operation."""
+    return question_agent.run(state)
+
+
+def statistics_node(state: InvestigationState) -> InvestigationState:
+    """Read one verified source and calculate the selected statistic."""
+    return statistics_agent.run(state)
+
+
+def verification_node(state: InvestigationState) -> InvestigationState:
+    """Derive the final claim from numerical evidence."""
+    return verification_agent.run(state)

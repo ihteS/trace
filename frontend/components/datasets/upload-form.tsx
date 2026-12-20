@@ -1,11 +1,37 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { FileUp } from "lucide-react";
 import { api } from "@/lib/api";
 
-export function UploadForm({ onUploaded }: { onUploaded?: () => void }) {
+export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  async function submit(event: React.FormEvent) { event.preventDefault(); if (!file) return; setBusy(true); setMessage(""); try { await api.upload(file); setFile(null); setMessage("Dataset uploaded. Profiling is not available yet."); onUploaded?.(); } catch (error) { setMessage(error instanceof Error ? error.message : "Upload failed"); } finally { setBusy(false); } }
-  return <form onSubmit={submit} className="upload-form"><label className="drop-zone"><span className="upload-icon">↑</span><strong>{file ? file.name : "Choose a dataset to upload"}</strong><small>CSV or Excel · maximum 25 MB</small><input aria-label="Dataset file" type="file" accept=".csv,.xlsx,.xls" onChange={event => setFile(event.target.files?.[0] ?? null)} /></label><button className="button primary" disabled={!file || busy}>{busy ? "Uploading…" : "Upload dataset"}</button>{message && <p role="status" className="form-message">{message}</p>}</form>;
+  const router = useRouter();
+  const client = useQueryClient();
+  const upload = useMutation({
+    mutationFn: api.upload,
+    onSuccess(dataset) {
+      void client.invalidateQueries({ queryKey: ["datasets"] });
+      router.push(`/datasets/${dataset.id}`);
+    },
+  });
+
+  return <form className="upload-form" onSubmit={event => {
+    event.preventDefault();
+    if (file) upload.mutate(file);
+  }}>
+    <label className="drop-zone">
+      <FileUp className="upload-icon" size={26}/>
+      <strong>{file?.name || "Choose a dataset to upload"}</strong>
+      <small>CSV, XLSX or XLS · Up to 25 MB</small>
+      <input aria-label="Dataset file" type="file" accept=".csv,.xlsx,.xls" disabled={upload.isPending}
+        onChange={event => { upload.reset(); setFile(event.target.files?.[0] ?? null); }}/>
+    </label>
+    <p className="muted">Use a header row and up to 100,000 data rows. For Excel, upload values on the first sheet.</p>
+    <button className="button primary" disabled={!file || upload.isPending || upload.isSuccess}>
+      {upload.isPending ? "Profiling…" : upload.isSuccess ? "Opening profile…" : "Upload and profile"}
+    </button>
+    {upload.error && <p role="alert" className="error">{upload.error.message}</p>}
+  </form>;
 }

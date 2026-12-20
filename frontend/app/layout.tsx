@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
-import { Sidebar } from "@/components/layout/sidebar";
+import { Workspace } from "@/components/layout/workspace";
 import "./globals.css";
+import "./workspace.css";
 
-export const metadata: Metadata = { title: "TRACE — Data investigations", description: "Autonomous data investigation workspace" };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="en"><body><div className="app-shell"><Sidebar/><main className="main"><div className="topbar"><span>Workspace / TRACE</span><span className="topbar-right"><span className="live-dot"/> Foundation release</span></div><div className="content">{children}</div></main></div></body></html>; }
+export const metadata: Metadata = { title: "TRACE — Data investigations", description: "Explore dataset profiles and saved evidence" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en"><body><Workspace>{children}</Workspace></body></html>;
+}

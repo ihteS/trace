@@ -15,7 +15,6 @@ class DatasetRepository:
     async def add(self, dataset: Dataset) -> Dataset:
         self.session.add(dataset)
         await self.session.commit()
-        await self.session.refresh(dataset)
         return dataset
 
     async def get(self, dataset_id: UUID) -> Dataset | None:

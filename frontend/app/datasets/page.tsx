@@ -1,6 +1,21 @@
 "use client";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { UploadForm } from "@/components/datasets/upload-form";
 import { DatasetList } from "@/components/datasets/dataset-list";
 import { Panel } from "@/components/ui/panel";
-export default function DatasetsPage() { const [refreshKey, setRefreshKey] = useState(0); return <><div className="page-heading"><div><p className="eyebrow">DATA LIBRARY</p><h1>Datasets</h1><p>Upload source data and track its preparation status.</p></div></div><div className="dashboard-grid"><Panel title="Upload dataset"><UploadForm onUploaded={() => setRefreshKey(key => key + 1)}/></Panel><Panel title="Your datasets"><DatasetList refreshKey={refreshKey}/></Panel></div></>; }
+
+export default function DatasetsPage() {
+  const { data, error } = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">DATA LIBRARY</p><h1>Datasets</h1>
+      <p>Upload a file or open an existing dataset to ask a question.</p></div></div>
+    <div className="dashboard-grid">
+      <Panel title="Upload dataset"><UploadForm/></Panel>
+      <Panel title="Your datasets">
+        {error ? <p role="alert" className="error">{error.message}</p> :
+          data ? <DatasetList items={data.items}/> : <p className="muted">Loading datasets…</p>}
+      </Panel>
+    </div>
+  </>;
+}

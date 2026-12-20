@@ -14,6 +14,7 @@
 **/coverage/
 **/*.tsbuildinfo
 storage/uploads/*
+storage/models/
 storage/processed/*
 storage/reports/*
 !storage/**/.gitkeep
