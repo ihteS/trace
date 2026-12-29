@@ -7,6 +7,7 @@ name = "trace-backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+  "httpx>=0.27,<1",
   "fastapi>=0.115,<1", "uvicorn[standard]>=0.32,<1", "pydantic>=2.9,<3", "pydantic-settings>=2.5,<3",
   "sqlalchemy[asyncio]>=2.0,<3", "alembic>=1.13,<2", "psycopg[binary]>=3.2,<4", "python-multipart>=0.0.12,<1",
   "python-json-logger>=3,<5", "pandas>=2.2,<3", "polars>=1,<2", "numpy>=2,<3", "scipy>=1.14,<2",
@@ -16,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+hosted-tests = ["vercel-blob==0.6.5"]
 local-ai = ["llama-cpp-python==0.3.18"]
 dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "httpx>=0.27,<1", "ruff>=0.7,<1", "aiosqlite>=0.20,<1"]
 observability = ["mlflow>=2,<4", "langfuse>=2,<4"]

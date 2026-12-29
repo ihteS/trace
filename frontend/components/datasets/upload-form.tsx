@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, hosted } from "@/lib/api";
 
 export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
@@ -24,7 +24,7 @@ export function UploadForm() {
     <label className="drop-zone">
       <FileUp className="upload-icon" size={26}/>
       <strong>{file?.name || "Choose a dataset to upload"}</strong>
-      <small>CSV, XLSX or XLS · Up to 25 MB</small>
+      <small>CSV, XLSX or XLS · Up to {hosted ? 4 : 25} MB</small>
       <input aria-label="Dataset file" type="file" accept=".csv,.xlsx,.xls" disabled={upload.isPending}
         onChange={event => { upload.reset(); setFile(event.target.files?.[0] ?? null); }}/>
     </label>

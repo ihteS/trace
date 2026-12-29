@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Upload } from "lucide-react";
+import { FolderOpen, Upload } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Panel } from "@/components/ui/panel";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,7 +17,10 @@ export default function DashboardPage() {
     <div className="page-heading">
       <div><p className="eyebrow">OVERVIEW</p><h1>Data workspace</h1>
         <p>Ask about your data in plain English and review the source records behind each answer.</p></div>
-      <Link href="/datasets" className="button primary"><Upload size={15}/>Upload dataset</Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/local" className="button secondary"><FolderOpen size={15}/>Local folder</Link>
+        <Link href="/datasets" className="button primary"><Upload size={15}/>Upload dataset</Link>
+      </div>
     </div>
     {error ? <p role="alert" className="error">{error.message}</p> : loading ? <p className="muted">Loading workspace…</p> : <>
       <div className="stats">

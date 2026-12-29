@@ -1,0 +1,18 @@
+[project]
+name = "trace-hosted"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "llama-cpp-python==0.3.16",
+  "vercel-blob==0.6.5",
+  "fastapi>=0.115,<1", "uvicorn>=0.32,<1", "pydantic>=2.9,<3", "pydantic-settings>=2.5,<3",
+  "sqlalchemy[asyncio]>=2.0,<3", "alembic>=1.13,<2", "psycopg[binary]>=3.2,<4",
+  "python-multipart>=0.0.20,<1", "python-json-logger>=3,<5", "openpyxl>=3.1,<4",
+  "defusedxml>=0.7,<1", "xlrd>=2.0.2,<3", "langgraph>=1,<2", "httpx>=0.27,<1"
+]
+
+[tool.vercel]
+entrypoint = "hosted:app"
+
+[tool.uv.extra-build-variables]
+llama-cpp-python = { CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_AVX512=OFF -DGGML_CCACHE=OFF -DLLAMA_CURL=OFF", CMAKE_BUILD_PARALLEL_LEVEL = "2" }

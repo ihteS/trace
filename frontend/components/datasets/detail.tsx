@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Panel } from "@/components/ui/panel";
 import { QuestionForm } from "@/components/investigation/question-form";
 import { api } from "@/lib/api";
+import type { Column } from "@/lib/schemas";
 
 export function DatasetDetail({ id }: { id: string }) {
   const { data, error } = useQuery({
@@ -21,7 +22,13 @@ export function DatasetDetail({ id }: { id: string }) {
     </div></div>
     {columns ? <div className="stack">
       <Panel title="Ask a question"><QuestionForm id={id} columns={columns}/></Panel>
-      <Panel title="Column profile">
+      <ColumnProfile columns={columns}/>
+    </div> : <Link href="/datasets" className="text-link">Upload this file again to generate a profile →</Link>}
+  </>;
+}
+
+export function ColumnProfile({columns}: {columns: Column[]}) {
+  return <Panel title="Column profile">
         <div className="table-scroll"><table>
           <thead><tr>{["Column", "Type", "Missing", "Minimum", "Mean", "Maximum", "Total"].map(label => <th key={label}>{label}</th>)}</tr></thead>
           <tbody>{columns.map(column => <tr key={column.name}>
@@ -31,7 +38,5 @@ export function DatasetDetail({ id }: { id: string }) {
           </tr>)}</tbody>
         </table></div>
         <p className="muted">Fully blank rows are skipped. Numeric calculations exclude empty cells. Means use up to 15 significant digits.</p>
-      </Panel>
-    </div> : <Link href="/datasets" className="text-link">Upload this file again to generate a profile →</Link>}
-  </>;
+      </Panel>;
 }

@@ -3,8 +3,9 @@
 import re
 
 from app.agents.state import Proposal
+from app.core.config import get_settings
 from app.data_processing.profile_upload import NUMBER
-from app.llm.provider import MODEL_ID
+from app.llm.provider import model_id
 from app.schemas.analytics import AnalysisPlan, Condition
 from app.schemas.dataset import ProfileMetadata
 
@@ -46,6 +47,17 @@ def _filter(p: Proposal, fields: dict[str, str], query: str, numbers: list[str])
         comparison = {">=": "ge", "<=": "le", "!=": "ne", "=": "eq", ">": "gt", "<": "lt"}[symbol[0]]
     value = p.value.strip()
     name = p.filter_column
+    # Resolve a bare category only when the schema leaves one possible text field.
+    category = re.fullmatch(r"how much .+? in (?:the )?([\w.-]+(?: [\w.-]+)?)", query, re.I)
+    if get_settings().llm_provider == "hosted-cpu" and not comparison and len(numbers) == 1 and category and (
+        category[1].casefold() not in {
+            "total", "all", "dataset", "data", "file", "table", "all rows",
+        } and not any(_mentioned(key, category[1]) for key in fields)
+    ):
+        candidates = [key for key, dtype in fields.items() if dtype == "text"]
+        if len(candidates) != 1:
+            raise ValueError("Name the category column explicitly, such as ‘where Region is West’.")
+        name, value = candidates[0], category[1]
     if comparison in {"gt", "ge", "lt", "le"}:
         if len(numbers) != 1:
             raise ValueError("Name the numeric column to compare with the threshold.")
@@ -112,7 +124,9 @@ def validate_proposal(p: Proposal, profile: ProfileMetadata, query: str) -> Anal
         metric = "rows"
     elif re.search(r"\bhow many\b|\bnumber of (rows|records|orders|files)\b", query, re.I):
         metric = "rows"
-    elif numbers and (explicit == "sum" or (ranking and group)):
+    elif numbers and (
+        explicit == "sum" or (ranking and group) or re.match(r"how much did we (sell|earn)\b", query, re.I)
+    ):
         metric = "sum"
     elif len(numbers) == 1 and group and not explicit and breakdown and not re.search(r"\bcount\b", query, re.I):
         metric = "sum"
@@ -150,7 +164,7 @@ def validate_proposal(p: Proposal, profile: ProfileMetadata, query: str) -> Anal
         column=column,
         group=group,
         condition=condition,
-        planner=MODEL_ID,
+        planner=model_id(),
         limit=limit,
         direction="asc" if ascending else "desc",
     )

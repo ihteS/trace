@@ -15,6 +15,11 @@ from app.services.investigation_service import InvestigationService
 router = APIRouter(prefix="/investigations", tags=["investigations"])
 
 
+def get_repository(session: AsyncSession = Depends(get_session)) -> InvestigationRepository:
+    """Select the investigation repository for this workspace."""
+    return InvestigationRepository(session)
+
+
 def get_service(session: AsyncSession = Depends(get_session)) -> InvestigationService:
     """Bind both repositories to the request session."""
     return InvestigationService(InvestigationRepository(session), DatasetRepository(session))
@@ -43,9 +48,11 @@ async def create_investigation(
 
 
 @router.get("/{investigation_id}", response_model=InvestigationRead)
-async def get_investigation(investigation_id: UUID, session: AsyncSession = Depends(get_session)) -> InvestigationRead:
+async def get_investigation(
+    investigation_id: UUID, repository: InvestigationRepository = Depends(get_repository)
+) -> InvestigationRead:
     """Read persisted investigation metadata."""
-    item = await InvestigationRepository(session).get(investigation_id)
+    item = await repository.get(investigation_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Investigation not found")
     return InvestigationRead.model_validate(item)

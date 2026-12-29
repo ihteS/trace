@@ -13,33 +13,40 @@ from app.services.storage_service import StorageService
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 
+
+def get_repository(session: AsyncSession = Depends(get_session)) -> DatasetRepository:
+    """Select the dataset repository for this workspace."""
+    return DatasetRepository(session)
+
 @router.post("/upload", response_model=DatasetRead, status_code=201)
-async def upload_dataset(file: UploadFile = File(...), session: AsyncSession = Depends(get_session)) -> DatasetRead:
+async def upload_dataset(
+    file: UploadFile = File(...), repository: DatasetRepository = Depends(get_repository)
+) -> DatasetRead:
     """Store and profile an uploaded CSV or Excel file."""
     try:
-        item = await DatasetService(DatasetRepository(session), StorageService(get_settings())).upload(file)
+        item = await DatasetService(repository, StorageService(get_settings())).upload(file)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return DatasetRead.model_validate(item)
 
 @router.get("", response_model=DatasetList)
-async def list_datasets(session: AsyncSession = Depends(get_session)) -> DatasetList:
+async def list_datasets(repository: DatasetRepository = Depends(get_repository)) -> DatasetList:
     """List known datasets."""
-    items = await DatasetRepository(session).list()
+    items = await repository.list()
     return DatasetList(items=[DatasetRead.model_validate(item) for item in items])
 
 @router.get("/{dataset_id}", response_model=DatasetRead)
-async def get_dataset(dataset_id: UUID, session: AsyncSession = Depends(get_session)) -> DatasetRead:
+async def get_dataset(dataset_id: UUID, repository: DatasetRepository = Depends(get_repository)) -> DatasetRead:
     """Read one dataset's metadata."""
-    item = await DatasetRepository(session).get(dataset_id)
+    item = await repository.get(dataset_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return DatasetRead.model_validate(item)
 
 @router.get("/{dataset_id}/profile", response_model=DatasetProfile)
-async def get_profile(dataset_id: UUID, session: AsyncSession = Depends(get_session)) -> DatasetProfile:
+async def get_profile(dataset_id: UUID, repository: DatasetRepository = Depends(get_repository)) -> DatasetProfile:
     """Return the persisted profile, if available."""
-    item = await DatasetRepository(session).get(dataset_id)
+    item = await repository.get(dataset_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return DatasetProfile(

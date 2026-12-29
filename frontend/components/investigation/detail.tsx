@@ -45,18 +45,24 @@ export function InvestigationDetail({ id }: { id: string }) {
   if (!data) return <p className="muted">Loading investigation…</p>;
   const [item, results] = data;
   const source = `/datasets/${item.dataset_id}`;
-  const { analysis, evidence } = results;
-  const plan = analysis?.plan;
-  const labels = evidence.filter((entry, i) => i === 0 || entry.measure_index !== evidence[i - 1].measure_index);
   return <>
     <div className="page-heading">
       <div><Link href="/investigations" className="text-link">← Investigations</Link>
         <h1>{item.user_query}</h1><p>{new Date(item.created_at).toLocaleString()}</p></div>
       <Link className="button primary" href={source}>Ask another question</Link>
     </div>
-    <div className="stack">
+    <Results results={results} source={source}/>
+  </>;
+}
+
+/** Shared presentation for persisted server and browser evidence. */
+export function Results({ results, source }: { results: InvestigationResults; source?: string }) {
+  const { analysis, evidence } = results;
+  const plan = analysis?.plan;
+  const labels = evidence.filter((entry, i) => i === 0 || entry.measure_index !== evidence[i - 1].measure_index);
+  return <div className="stack">
       <div className="detail-grid">
-        <Panel title="Answer" action={<Status value={item.status}/>}>
+        <Panel title="Answer" action={<Status value={results.status}/>}>
           {results.findings.length ? results.findings.map(finding =>
             <div key={finding.evidence_ids[0]} className="answer-item">
               <p className="answer">{finding.claim}</p>
@@ -66,7 +72,7 @@ export function InvestigationDetail({ id }: { id: string }) {
         </Panel>
         <Panel title="How it was calculated">
           <dl className="evidence">
-            <dt>Source</dt><dd><Link className="text-link" href={source}>{evidence[0]?.source ?? "Dataset"} ↗</Link></dd>
+            <dt>Source</dt><dd>{source ? <Link className="text-link" href={source}>{evidence[0]?.source ?? "Dataset"} ↗</Link> : evidence[0]?.source}</dd>
             <dt>Measures</dt><dd>{labels.map(measureLabel).join(", ")}</dd>
             {plan?.group && <><dt>Grouped by</dt><dd>{plan.group}</dd></>}
             {plan && plan.filters.length > 0 && <>
@@ -83,6 +89,5 @@ export function InvestigationDetail({ id }: { id: string }) {
       </div>
       <Charts results={results}/>
       <Panel title="Numerical evidence"><EvidenceTable results={results}/></Panel>
-    </div>
-  </>;
+    </div>;
 }

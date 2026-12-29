@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Database, LayoutDashboard, ScanSearch, Settings, ChartNoAxesCombined } from "lucide-react";
+import { Database, FolderOpen, LayoutDashboard, ScanSearch, Settings, ChartNoAxesCombined } from "lucide-react";
 
 const links = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/local", label: "Local folder", icon: FolderOpen },
   { href: "/datasets", label: "Datasets", icon: Database },
   { href: "/investigations", label: "Investigations", icon: ScanSearch },
   { href: "/settings", label: "Settings", icon: Settings },

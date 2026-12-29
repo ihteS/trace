@@ -10,6 +10,8 @@ from typing import get_args
 from pydantic import ValidationError
 
 from app.agents.state import Proposal
+from app.core.config import get_settings
+from app.llm import hosted_model
 from app.llm.prompts import SYSTEM
 from app.schemas.analytics import Metric, Operator
 from app.schemas.dataset import ProfileMetadata
@@ -19,29 +21,38 @@ MODEL_ID = "Qwen2.5-1.5B-Instruct"
 _lock = Lock()
 
 
+def model_id() -> str:
+    """Record the actual planner in each saved investigation."""
+    return hosted_model.MODEL_ID if get_settings().llm_provider == "hosted-cpu" else MODEL_ID
+
+
 class ModelUnavailable(Exception):
     """The local language engine is unavailable or busy."""
 
 
 @lru_cache(maxsize=1)
 def _load():
-    if not WEIGHTS.is_file():
+    hosted = get_settings().llm_provider == "hosted-cpu"
+    if not hosted and not WEIGHTS.is_file():
         raise ModelUnavailable("Local AI weights are missing. Run scripts/download_model.py and retry.")
     try:
         from llama_cpp import Llama
 
         model = Llama(
-            model_path=str(WEIGHTS),
+            model_path=str(hosted_model.weights() if hosted else WEIGHTS),
             chat_format="chatml",
             verbose=False,
             n_ctx=3072,
-            n_threads=6,
+            n_threads=1 if hosted else 6,
             n_batch=512,
             seed=42,
         )
         atexit.register(model.close)
         return model
-    except (ImportError, RuntimeError, OSError, ValueError) as exc:
+    except Exception as exc:
+        if hosted:
+            print("TRACE hosted model load failed", type(exc).__name__, str(exc)[:100].split("https:")[0])
+            raise ModelUnavailable("Hosted AI is unavailable. Try a suggested comparison or a direct total.") from exc
         raise ModelUnavailable("Could not load the local AI engine. Check the local AI setup.") from exc
 
 
@@ -63,11 +74,11 @@ def propose(profile: ProfileMetadata, question: str) -> Proposal:
     columns = {column.name: column.dtype for column in profile.columns}
     prompt = json.dumps({"columns": columns, "question": question}, ensure_ascii=False)
     if not _lock.acquire(timeout=20):
-        raise ModelUnavailable("The local model is busy. Try again shortly.")
+        raise ModelUnavailable("The model is busy. Try again shortly.")
     try:
         model = _load()
         if len(model.tokenize(prompt.encode())) > 2200:
-            raise ValueError("This question and its column names exceed the local context. Use fewer columns.")
+            raise ValueError("This question and its column names exceed the model context. Use fewer columns.")
         response = model.create_chat_completion(
             messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
             temperature=0,
@@ -78,6 +89,6 @@ def propose(profile: ProfileMetadata, question: str) -> Proposal:
     except ValidationError as exc:
         raise ValueError("I couldn't interpret this question. Try naming a measure and a column.") from exc
     except (RuntimeError, OSError) as exc:
-        raise ModelUnavailable("Local inference failed. Try again or use a simple profile question.") from exc
+        raise ModelUnavailable("Inference failed. Try again or use a simple profile question.") from exc
     finally:
         _lock.release()

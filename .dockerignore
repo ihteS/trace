@@ -1,4 +1,7 @@
 .git
+.trace-hosting
+**/.env*
+storage/models
 .env
 **/node_modules
 **/.next

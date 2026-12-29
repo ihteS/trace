@@ -5,6 +5,7 @@ import re
 from app.agents.compound import compound_plan
 from app.agents.plan_checks import validate_proposal
 from app.agents.state import InvestigationState
+from app.core.config import get_settings
 from app.llm import provider
 from app.schemas.analytics import AnalysisPlan
 from app.schemas.dataset import ProfileMetadata
@@ -66,6 +67,11 @@ def run(state: InvestigationState) -> InvestigationState:
     without_comparisons = re.sub(r"\bor equal to\b", "", query, flags=re.I)
     if UNSUPPORTED.search(query):
         raise ValueError("Try comparing measured totals, averages, counts or other descriptive statistics.")
+    if get_settings().llm_provider == "hosted-cpu":
+        normalized = re.sub(r"^(how many distinct values) are in ", r"\1 ", query, flags=re.I)
+        normalized = re.sub(r"^(what is the median) value of ", r"\1 ", normalized, flags=re.I)
+        if normalized != query or re.search(r"\b(by|per|highest|lowest)\b", query, re.I):
+            return {"plan": compound_plan(normalized, profile)}
     if re.search(r"\b(and|or|versus|vs|between|where|plot|chart|graph)\b|,", without_comparisons, re.I):
         return {"plan": compound_plan(query, profile)}
     if not any(c.dtype == "number" for c in profile.columns) and re.search(

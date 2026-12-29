@@ -156,5 +156,5 @@ def compound_plan(query: str, profile: ProfileMetadata) -> AnalysisPlan:
         group=group,
         limit=limit,
         direction=direction,
-        planner=provider.MODEL_ID if model_used or filter_model else "Structured",
+        planner=provider.model_id() if model_used or filter_model else "Structured",
     )

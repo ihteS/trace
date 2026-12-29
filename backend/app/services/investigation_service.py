@@ -1,10 +1,8 @@
 """Investigation application operations."""
 
-from pathlib import Path
 from uuid import UUID
 
 from app.agents.visualization_agent import charts_for
-from app.core.config import get_settings
 from app.models.investigation import Investigation
 from app.repositories.dataset_repository import DatasetRepository
 from app.repositories.investigation_repository import InvestigationRepository
@@ -51,18 +49,16 @@ class InvestigationService:
             raise LookupError("Dataset not found")
         if dataset.profiling_status != "complete":
             raise ValueError("Upload this dataset again to create a profile.")
-        path = Path(dataset.storage_location).resolve()
-        if path.parent != Path(get_settings().upload_dir).resolve() or path.suffix != "." + dataset.file_format:
-            raise ValueError("The source is outside the upload directory. Upload it again.")
         profile = ProfileMetadata.model_validate(dataset.schema_metadata)
-        result = await investigation_graph.ainvoke(
-            {
-                "path": path,
-                "question": request.question,
-                "filename": dataset.original_filename,
-                "profile": profile,
-            }
-        )
+        async with self.datasets.source(dataset) as path:
+            result = await investigation_graph.ainvoke(
+                {
+                    "path": path,
+                    "question": request.question,
+                    "filename": dataset.original_filename,
+                    "profile": profile,
+                }
+            )
         trace = AnalysisTrace(
             plan=result["plan"],
             sha256=result["sha256"],
