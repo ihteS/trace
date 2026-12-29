@@ -7,6 +7,7 @@ import { Results } from "@/components/investigation/detail";
 import { suggestions } from "@/components/investigation/question-form";
 import { connect, listSources, recall, save, type Connection } from "@/lib/local/storage";
 import { readLocal } from "@/lib/local/read";
+import { useFolderRefresh } from "@/hooks/use-folder-refresh";
 import type { Profile, Saved, Source } from "@/lib/local/types";
 
 function message(error: unknown) {
@@ -26,11 +27,15 @@ export default function LocalPage() {
   const [path, setPath] = useState("");
   const [profile, setProfile] = useState<Profile>();
   const [question, setQuestion] = useState("");
-  const [snapshot, setSnapshot] = useState<Saved>();
+  const [selectedId, setSelectedId] = useState<string>();
+  const snapshot = connection?.history.find(run => run.results.investigation_id === selectedId);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("Checking browser…");
   const [supported, setSupported] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const notice = useFolderRefresh({
+    id: !busy && sources ? connection?.id : undefined, selected: path, profile, setConnection, setSources, setProfile,
+  });
 
   async function perform(label: string, work: (signal: AbortSignal) => Promise<void>) {
     active.current?.abort();
@@ -71,9 +76,9 @@ export default function LocalPage() {
   function select(name: string, run?: Saved) {
     setError("");
     setPath(name);
-    setSnapshot(run);
+    setSelectedId(run?.results.investigation_id);
     setQuestion(run?.question ?? "");
-    setProfile(undefined);
+    if (path !== name || !run) setProfile(undefined);
     if (run) return;
     const file = sources?.find(s => s.path === name);
     if (file) void perform("Reading file…", async signal => {
@@ -93,7 +98,7 @@ export default function LocalPage() {
       if (signal.aborted) return;
       setConnection(updated);
       setProfile(profile);
-      setSnapshot(run);
+      setSelectedId(run.results.investigation_id);
     });
   }
 
@@ -106,7 +111,7 @@ export default function LocalPage() {
     <div className="stack">
       {!connection ? <Panel title="Connect a folder">
         <p className="muted mb-4">Choose a folder containing CSV, XLSX or XLS files up to 25 MB each.
-          TRACE lists files at the top level and reads a file only when you select it or run a question.</p>
+          TRACE lists files at the top level and automatically checks selected files and saved investigations for changes.</p>
         {supported ? <button className="button primary" disabled={!!busy}
           onClick={() => perform("Connecting…", async signal => {
             const current = await connect();
@@ -140,7 +145,8 @@ export default function LocalPage() {
           </div>
           <p className="muted">{!sources ? "Your browser may ask for permission again."
             : !sources.length ? "No CSV, XLSX or XLS files found directly inside this folder."
-            : "Read-only · 25 MB per file · 100,000 rows · First worksheet only. Each run reads the current file."}</p>
+            : "Read-only · 25 MB per file · 100,000 rows · First worksheet only."}</p>
+          {sources && !notice && <p className="muted mt-2">Auto-refresh checks for changes every 5 seconds while this page is visible and when you return.</p>}
         </Panel>
         {path && <Panel title={path}>
           {source ? <>
@@ -167,8 +173,11 @@ export default function LocalPage() {
       </>}
       {busy && <p role="status" className="muted">{busy}</p>}
       {error && <p className="error" role="alert">{error}</p>}
+      {notice && <p className="error" role="alert">{notice}</p>}
       {snapshot && <div className="stack">
-        <div className="break-words"><p className="muted">Saved result · {new Date(snapshot.time).toLocaleString()}</p>
+        <div className="break-words" aria-live="polite">
+          {snapshot.refreshError && <p className="error">Showing the last successful result. {snapshot.refreshError}</p>}
+          <p className="muted">{snapshot.refreshed ? "Auto-refreshed" : "Saved result"} · {new Date(snapshot.time).toLocaleString()}</p>
           <h2 className="text-lg">{snapshot.question}</h2></div>
         <Results key={snapshot.results.investigation_id} results={snapshot.results}/>
       </div>}
@@ -178,7 +187,7 @@ export default function LocalPage() {
         {connection.history.map(run => <button key={run.results.investigation_id} disabled={!!busy}
           className="list-row w-full text-left" onClick={() => select(run.path, run)}>
           <span className="row-main"><strong>{run.question}</strong>
-            <small>{run.path} · {new Date(run.time).toLocaleString()}</small></span>
+            <small>{run.path} · {run.refreshError ? "Out of date" : run.refreshed ? "Auto-refreshed" : "Saved"} · {new Date(run.time).toLocaleString()}</small></span>
           <span className="text-link">View →</span>
         </button>)}
       </Panel>}

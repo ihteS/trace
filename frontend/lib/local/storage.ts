@@ -1,7 +1,7 @@
 import { openDB, type DBSchema } from "idb";
 import type { Saved, Source } from "./types";
 
-export type Connection = { id: string; folder: FileSystemDirectoryHandle; history: Saved[] };
+export type Connection = { id: string; folder: FileSystemDirectoryHandle; history: Saved[]; revision?: string };
 interface LocalDB extends DBSchema {
   workspace: { key: string; value: Connection };
 }
@@ -19,15 +19,28 @@ export async function recall() {
   finally { db.close(); }
 }
 
-/** Refuse stale writes if another tab disconnected or replaced this folder. */
+/** Commit a refresh only if this tab still has the latest saved questions. */
+export async function persistRefresh(connection: Connection, history: Saved[], signal: AbortSignal) {
+  return edit(connection, current => {
+    signal.throwIfAborted();
+    if (connection.revision !== current.revision) throw new Error("History changed. Checking again shortly.");
+    return history;
+  });
+}
+
+/** Append a manual run or forget the folder and all local evidence. */
 export async function save(connection: Connection, run?: Saved) {
+  return edit(connection, run ? current => [run, ...current.history].slice(0, 20) : undefined);
+}
+
+async function edit(connection: Connection, update?: (current: Connection) => Saved[]) {
   const db = await database();
   try {
     const tx = db.transaction("workspace", "readwrite");
     const current = await tx.store.get("current");
     if (current?.id !== connection.id) throw new Error("Folder changed in another tab. Reload this page.");
-    if (run && current) {
-      const next = { ...current, history: [run, ...current.history].slice(0, 20) };
+    if (update) {
+      const next = { ...current, history: update(current), revision: crypto.randomUUID() };
       await tx.store.put(next, "current");
       await tx.done;
       return next;

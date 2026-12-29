@@ -4,11 +4,15 @@ This is a private, single-owner testing deployment on the Hobby plan. The Next.j
 
 ## Local folder
 
-Open `/local` in desktop Chrome or Edge and choose a folder. TRACE remembers one read-only directory handle in IndexedDB for this browser profile and origin. If permission expires, select **Allow read access**. The file list includes only CSV, XLSX and XLS files directly in the folder. Use **Refresh files** after adding or renaming files. Each run opens the current file by name, including after a replacement.
+Open `/local` in desktop Chrome or Edge and choose a folder. TRACE remembers one read-only directory handle in IndexedDB for this browser profile and origin. If permission expires, select **Allow read access**. The file list includes only CSV, XLSX and XLS files directly in the folder.
+
+While the Local folder page is visible, TRACE checks the folder about every five seconds. It catches up when you return. It reads the contents of the selected file and files with saved investigations, checking their SHA-256 hashes when metadata changes and at least once a minute during normal polling. The browser needs to be open and have read permission. No background service runs when the site is closed.
+
+When a file changes, TRACE recalculates the saved questions for that filename and updates the evidence, charts and timestamps in place. Each question keeps its history slot. If a file disappears or a calculation fails, the last successful answer remains visible with a warning. Restoring the filename lets TRACE retry automatically. Renaming a file adds it as a separate source.
 
 Local mode accepts UTF-8 comma-separated CSV or the first worksheet with plain values. Limits are 25 MB, 100,000 rows, 256 columns and 2 million cells. Questions use exact column names, up to four measures, one group and up to eight filters with a single joining operator. A browser worker parses the file and calculates the measurements. No file, question or result is sent to the server. Sign-in and page assets still use the network.
 
-The latest 20 questions, results and supporting evidence are stored in IndexedDB, including filenames, group names, filter values and source hashes. Saved answers are snapshots. **Run again** reads the latest version. **Disconnect** forgets the folder and its history without modifying files. Signing out alone preserves local history. On shared devices disconnect before signing out and revoke the site's folder permission in browser settings.
+The latest 20 questions, results and supporting evidence are stored in IndexedDB, including filenames, group names, filter values and source hashes. **Run again** starts a new manual investigation. **Disconnect** forgets the folder and its history without modifying files. Signing out alone preserves local history. On shared devices disconnect before signing out and revoke the site's folder permission in browser settings.
 
 ## Hosted upload testing
 
