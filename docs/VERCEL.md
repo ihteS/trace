@@ -18,7 +18,9 @@ The latest 20 questions, results and supporting evidence are stored in IndexedDB
 
 Upload a UTF-8 CSV or an XLSX or XLS workbook up to 4 MB. Use the first worksheet and plain values. The limit is 100,000 data rows. Ask a question such as “Compare total Sales and total Cost by Region where Sales >= 10 and Cost < 50” with the actual column names from your file.
 
-The hosted service handles structured questions directly. It uses a small Qwen model on its own CPU for other questions. The first model request on a cold server loads pinned public weights from Hugging Face and checks the SHA-256 digest. The model sees only the question and column names and types. TRACE computes results from the source data. The original local model and PostgreSQL database stay on the development machine.
+The hosted service handles structured calculations directly and uses Qwen2.5 0.5B Instruct on its own CPU for natural-language planning and reply composition. The first model request on a cold server loads pinned public weights from Hugging Face and checks the SHA-256 digest. Planning uses the question, column names and types. Reply generation selects from approved supporting sentences and follow-up questions. TRACE supplies all numbers from verified evidence. The original local model and PostgreSQL database stay on the development machine.
+
+After a comparison by Region, try **What about average Sales?**, **Only West** and **How did you calculate that?** using a group present in the results. Each reply is a separate private record linked to the preceding question. Open **Investigations** to resume a conversation. The calculation panel shows the model used for reply composition when generation succeeds. If it is unavailable, TRACE can still render verified results for questions that skip model planning.
 
 The hosted service stores source files, profiles and complete investigations as private objects in Vercel Blob. Temporary dataset files are discarded after processing. History loads metadata records individually, so this setup is suited to small test workspaces. Keep original files separately. Free plan usage limits apply.
 
@@ -39,4 +41,4 @@ try {
 
 For a fresh checkout, link the staged directory to the existing project with `vercel link --project trace --scope ihte-s` before deployment. Decline pulling environment variables. Keep the production-only private Blob store connection and sensitive `TRACE_ACCESS_KEY` in Vercel. Rotate the key by replacing it with a new random value of at least 32 bytes and redeploying. Retire old deployments if rotating a compromised key. Never stage environment files, local uploads, credentials or model weights.
 
-After deployment check that anonymous reads return 401, sign in, upload a small file, compare two metrics, reload the saved evidence, and sign out. Git pushes do not automatically deploy this staged project.
+After deployment check that anonymous reads return 401, sign in, upload a small file, compare two metrics and ask follow-ups. Verify `reply_model`, the saved evidence, the conversation after reload and refusal of unrelated requests. Sign out and confirm anonymous reads return 401 again. Git pushes do not automatically deploy this staged project.

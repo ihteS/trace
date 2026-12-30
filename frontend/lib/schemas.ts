@@ -18,6 +18,7 @@ export const profileSchema = z.object({
 });
 export const investigationSchema = z.object({
   id: z.string().uuid(), dataset_id: z.string().uuid(), user_query: z.string(),
+  parent_id: z.string().uuid().nullish(),
   status: z.string(), created_at: z.string(),
 });
 export const investigationListSchema = z.object({ items: z.array(investigationSchema) });
@@ -36,10 +37,12 @@ const analysisSchema = z.object({
   }),
   sha256: z.string(), dataset_rows: z.number(), matched_rows: z.number(), group_count: z.number(),
 });
+const findingSchema = z.object({ claim: z.string(), evidence_ids: z.array(z.string()).min(1) });
 export const investigationResultsSchema = z.object({
   analysis: analysisSchema.nullable(),
   investigation_id: z.string().uuid(), status: z.string(), generated_sql: z.string().nullable(),
-  findings: z.array(z.object({ claim: z.string(), evidence_ids: z.array(z.string()).min(1) })),
+  reply_model: z.string().nullish(), follow_up: z.string().nullish(),
+  findings: z.array(findingSchema),
   evidence: z.array(z.object({
     id: z.string(), source: z.string(), column: z.string().nullable(), metric: z.string(),
     value: z.string(), rows: z.number(), missing: z.number(),
@@ -50,6 +53,11 @@ export const investigationResultsSchema = z.object({
     kind: z.enum(["groups", "comparison", "coverage"]), evidence_ids: z.array(z.string()).min(1).max(20),
   })),
 });
+export const conversationSchema = z.object({
+  turns: z.array(investigationSchema.extend({ findings: z.array(findingSchema) })).min(1),
+  results: investigationResultsSchema,
+});
+export type Conversation = z.infer<typeof conversationSchema>;
 export const reportSchema = z.object({ id: z.string().uuid(), investigation_id: z.string().uuid(), report_format: z.string(), status: z.string(), created_at: z.string() });
 export type Dataset = z.infer<typeof datasetSchema>;
 export type Column = z.infer<typeof columnSchema>;

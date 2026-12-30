@@ -1,0 +1,16 @@
+.thread { padding: clamp(16px, 3vw, 34px); }
+.turn { display: grid; gap: 18px; padding-bottom: 22px; scroll-margin-top: 24px; }
+.turn + .turn { padding-top: 20px; border-top: 1px solid var(--border); }
+.user-message {
+  justify-self: end; max-width: 84%; background: #28372e; color: #dcebd7;
+  padding: 11px 16px; border-radius: 16px 16px 4px 16px; white-space: pre-wrap;
+}
+.speaker { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent); }
+.trace-message { display: grid; justify-items: start; gap: 8px; line-height: 1.65; max-width: 76ch; }
+.thread .question { padding-top: 22px; border-top: 1px solid var(--border); }
+.refusal { border-left: 2px solid var(--accent); margin-bottom: 16px; padding: 4px 12px; font-size: 14px; }
+#calculation { scroll-margin-top: 20px; }
+@media (max-width: 650px) {
+  .user-message { max-width: 94%; }
+  .trace-message, .user-message { font-size: 15px; }
+}

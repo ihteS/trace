@@ -6,42 +6,49 @@ import { ArrowRight } from "lucide-react";
 import { api, hosted } from "@/lib/api";
 import type { Column } from "@/lib/schemas";
 
-export function QuestionForm({ id, columns }: { id: string; columns: Column[] }) {
+type QuestionProps = { id: string; columns: Column[]; parentId?: never; followUp?: never }
+  | { id: string; parentId: string; followUp?: string | null; columns?: never };
+
+/** Start an investigation or reply to a saved turn on the same dataset. */
+export function QuestionForm({ id, columns, parentId, followUp }: QuestionProps) {
   const [question, setQuestion] = useState("");
   const router = useRouter();
   const client = useQueryClient();
   const run = useMutation({
-    mutationFn: (query: string) => api.investigate(id, query),
+    mutationFn: (query: string) => api.investigate(id, query, parentId),
     onSuccess(result) {
       void client.invalidateQueries({ queryKey: ["investigations"] });
       router.push(`/investigations/${result.id}`);
     },
   });
-  const examples = suggestions(columns);
+  const examples = columns ? suggestions(columns) : [followUp || "How did you calculate that?"];
+  const busy = run.isPending || run.isSuccess;
   return <form className="question" onSubmit={event => {
     event.preventDefault();
-    if (question.trim()) run.mutate(question.trim());
+    if (question.trim() && !busy) run.mutate(question.trim());
   }}>
+    {run.error && <div className="refusal" role="alert">{run.error.message}</div>}
     <div className="filter-row">
-      <textarea required aria-label="Question" value={question} maxLength={4000} placeholder={examples[0]} rows={2}
+      <textarea required aria-label={parentId ? "Follow-up question" : "Question"} value={question} maxLength={4000}
+        placeholder={parentId ? "Ask a follow-up about this dataset…" : examples[0]} rows={2}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }
         }}
-        onChange={event => { setQuestion(event.target.value); run.reset(); }} disabled={run.isPending}/>
-      <button className="button primary" disabled={!question.trim() || run.isPending || run.isSuccess}>
-        {run.isPending ? "Investigating…" : "Investigate"} <ArrowRight size={15}/>
+        onChange={event => { setQuestion(event.target.value); run.reset(); }} disabled={busy}/>
+      <button className="button primary" disabled={!question.trim() || busy}>
+        {busy ? "Investigating…" : parentId ? "Send" : "Investigate"} <ArrowRight size={15}/>
       </button>
     </div>
     <div className="suggestions">{examples.map(example =>
-      <button type="button" key={example} disabled={run.isPending}
+      <button type="button" key={example} disabled={busy}
         onClick={() => { setQuestion(example); run.reset(); }}>{example}</button>)}</div>
     <p className="muted" role="status">{run.isPending
       ? hosted ? "Checking your question and source records. The first AI request may take a minute…" : "Interpreting your question and checking the source records…"
-      : "Compare up to four measures by one column. Add up to eight filters after “where”, joined by either “and” or “or”."}</p>
-    {run.error && <p className="error" role="alert">{run.error.message}</p>}
+      : parentId ? "Try “Break it down by” followed by a column name, or ask a new question about this file."
+      : "Ask about this dataset only. Compare up to four measures and add up to eight filters after “where”."}</p>
   </form>;
 }
 

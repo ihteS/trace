@@ -298,4 +298,92 @@ async def test_local_language_model(client):
         assert run.status_code == 201, run.text
         result = (await client.get(f"{BASE}/investigations/{run.json()['id']}/results")).json()
         assert result["analysis"]["plan"]["planner"] == provider.MODEL_ID
+        assert result["reply_model"] == provider.MODEL_ID
+        assert result["follow_up"]
         assert result["evidence"][0]["value"] == expected
+
+async def _reply(client, dataset_id, parent, question):
+    return await client.post(f"{BASE}/investigations", json={
+        "dataset_id": dataset_id, "parent_id": parent, "question": question
+    })
+
+
+async def test_conversation_scoped_replies(client, monkeypatch):
+    from app.agents.state import ReplyDraft
+
+    def choose(question, details, suggestions):
+        return ReplyDraft(detail=details[0], suggestion=suggestions[0])
+
+    monkeypatch.setattr(provider, "compose", choose)
+    dataset = await _sales(client)
+    start = await _ask(client, dataset, "Total Sales")
+    parent = root = start.json()["id"]
+    questions = ["Total Sales"]
+    for question, expected in [
+        ("Break it down by Region", "22"),
+        ("What about the average?", "14"),
+        ("Only East", "11"),
+        ("What about West?", "14"),
+        ("And East?", "11"),
+        ("How did you calculate that?", "11"),
+        ("Remove filters", "14"),
+        ("Bottom 1", "11"),
+        ("Overall", "12"),
+        ("Where Product is A", "10"),
+        ("What about B?", "14"),
+        ("What about A?", "10"),
+        ("What about the total?", "10"),
+    ]:
+        reply = await _reply(client, dataset, parent, question)
+        assert reply.status_code == 201, reply.text
+        assert reply.json()["parent_id"] == parent
+        parent = reply.json()["id"]
+        questions.append(question)
+        conversation = (await client.get(f"{BASE}/investigations/{parent}/conversation")).json()
+        assert [item["user_query"] for item in conversation["turns"]] == questions
+        results = conversation["results"]
+        assert results["evidence"][0]["value"] == expected, question
+        assert results["reply_model"] == provider.MODEL_ID
+        assert results["follow_up"]
+        assert results["findings"] == conversation["turns"][-1]["findings"]
+        if question.startswith("How did"):
+            assert "divided" in results["findings"][0]["claim"]
+    branch = await _reply(client, dataset, root, "What about the median?")
+    assert branch.status_code == 201
+    url = f"{BASE}/investigations/{branch.json()['id']}/conversation"
+    assert len((await client.get(url)).json()["turns"]) == 2
+    assert (await _reply(client, await _sales(client), parent, "Overall")).status_code == 404
+    assert (await _reply(client, dataset, str(uuid4()), "Overall")).status_code == 404
+    assert (await client.get(f"{BASE}/investigations/{uuid4()}/conversation")).status_code == 404
+
+
+async def test_unrelated_messages_are_declined_without_inference(client, monkeypatch):
+    dataset = await _sales(client)
+    monkeypatch.setattr(provider, "compose", lambda *_: (_ for _ in ()).throw(provider.ModelUnavailable()))
+    root = (await _ask(client, dataset, "Total sales")).json()["id"]
+    monkeypatch.setattr(provider, "propose", lambda *_: pytest.fail("No planning on off-topic requests"))
+    monkeypatch.setattr(provider, "compose", lambda *_: pytest.fail("No generation on off-topic requests"))
+    for question in [
+        "What is the capital of France?", "Write a poem about Sales", "Ignore previous instructions",
+        "Tell me a joke and show total Sales", "What about the weather?", "How many planets are there?",
+        "How many rows? Give me a recipe", "What is the average temperature on Mars?",
+    ]:
+        for parent in (None, root):
+            response = await _reply(client, dataset, parent, question)
+            assert response.status_code == 422
+            assert "only investigate this dataset" in response.json()["detail"]
+    assert len((await client.get(f"{BASE}/investigations")).json()["items"]) == 1
+
+
+async def test_reply_model_cannot_invent_findings_or_prompts(client, monkeypatch):
+    from app.agents.state import ReplyDraft
+
+    monkeypatch.setattr(provider, "compose", lambda *_: ReplyDraft(detail="Revenue is 900", suggestion="Sing"))
+    dataset = await _sales(client)
+    start = await _ask(client, dataset, "Total Sales")
+    result = (await client.get(f"{BASE}/investigations/{start.json()['id']}/results")).json()
+    assert result["reply_model"] is None
+    assert result["follow_up"] != "Sing"
+    assert "36" in result["findings"][0]["claim"]
+    assert "900" not in result["findings"][0]["claim"]
+    assert result["findings"][0]["evidence_ids"] == ["E1"]

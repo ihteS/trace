@@ -9,10 +9,10 @@ from typing import get_args
 
 from pydantic import ValidationError
 
-from app.agents.state import Proposal
+from app.agents.state import Proposal, ReplyDraft
 from app.core.config import get_settings
 from app.llm import hosted_model
-from app.llm.prompts import SYSTEM
+from app.llm.prompts import REPLY, SYSTEM
 from app.schemas.analytics import Metric, Operator
 from app.schemas.dataset import ProfileMetadata
 
@@ -90,5 +90,34 @@ def propose(profile: ProfileMetadata, question: str) -> Proposal:
         raise ValueError("I couldn't interpret this question. Try naming a measure and a column.") from exc
     except (RuntimeError, OSError) as exc:
         raise ModelUnavailable("Inference failed. Try again or use a simple profile question.") from exc
+    finally:
+        _lock.release()
+
+
+def compose(question: str, details: list[str], suggestions: list[str]) -> ReplyDraft:
+    """Generate a supporting sentence and next question using only approved language."""
+    if not _lock.acquire(timeout=1):
+        raise ModelUnavailable("Reply model is busy.")
+    try:
+        model = _load()
+        choices = {"detail": details, "suggestion": suggestions}
+        schema = {
+            "type": "object",
+            "properties": {k: {"type": "string", "enum": v} for k, v in choices.items()},
+            "required": list(choices),
+            "additionalProperties": False,
+        }
+        prompt = json.dumps({"question": question, **choices}, ensure_ascii=False)
+        if len(model.tokenize(prompt.encode())) > 2200:
+            raise ValueError("Reply context too long.")
+        response = model.create_chat_completion(
+            messages=[{"role": "system", "content": REPLY}, {"role": "user", "content": prompt}],
+            temperature=0,
+            max_tokens=100,
+            response_format={"type": "json_object", "schema": schema},
+        )
+        return ReplyDraft.model_validate_json(response["choices"][0]["message"]["content"])
+    except (RuntimeError, OSError, LookupError, TypeError) as exc:
+        raise ModelUnavailable("Could not generate a supporting sentence.") from exc
     finally:
         _lock.release()

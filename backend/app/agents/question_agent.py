@@ -3,7 +3,9 @@
 import re
 
 from app.agents.compound import compound_plan
+from app.agents.follow_up import resolve
 from app.agents.plan_checks import validate_proposal
+from app.agents.scope import REFUSAL, UNRELATED, check_scope
 from app.agents.state import InvestigationState
 from app.core.config import get_settings
 from app.llm import provider
@@ -61,12 +63,18 @@ def run(state: InvestigationState) -> InvestigationState:
     if not query or "\x00" in query:
         raise ValueError("Please enter a question.")
     query = re.sub(r"\s+(?:and (?:show|draw|plot)(?: me)? |as |with )(?:a )?(?:bar )?chart$", "", query, flags=re.I)
+    if UNRELATED.search(query):
+        raise ValueError(REFUSAL)
+    follow_up = resolve(query, state)
+    if follow_up:
+        return follow_up
     direct = _simple(profile, query)
     if direct:
         return {"plan": direct}
     without_comparisons = re.sub(r"\bor equal to\b", "", query, flags=re.I)
     if UNSUPPORTED.search(query):
-        raise ValueError("Try comparing measured totals, averages, counts or other descriptive statistics.")
+        raise ValueError(REFUSAL)
+    check_scope(query, profile)
     if get_settings().llm_provider == "hosted-cpu":
         normalized = re.sub(r"^(how many distinct values) are in ", r"\1 ", query, flags=re.I)
         normalized = re.sub(r"^(what is the median) value of ", r"\1 ", normalized, flags=re.I)

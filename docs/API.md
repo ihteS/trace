@@ -13,9 +13,14 @@ Base path: `/api/v1`. JSON responses use Pydantic contracts in `backend/app/sche
 | POST | `/investigations` | `InvestigationCreate` | `InvestigationRead` | 201 saved answer, 404 dataset missing, 422 unsupported or unmatched, 503 local AI unavailable |
 | GET | `/investigations/{investigation_id}` | UUID | `InvestigationRead` | 200/404 |
 | GET | `/investigations/{investigation_id}/results` | UUID | `InvestigationResults` | 200 persisted data only |
+| GET | `/investigations/{investigation_id}/conversation` | UUID | `Conversation` | 200 up to 16 chronological turns and current results, 404 missing turn |
 | GET | `/reports/{report_id}` | UUID | `ReportRead` | 200/404 metadata only |
 
-Authentication is intentionally absent. Restrict network access until principal and ownership checks are implemented.
+Authentication is intentionally absent from the local API. Restrict network access until principal and ownership checks are implemented.
+
+For a reply, include `parent_id` in the creation request alongside `dataset_id` and `question`. The parent must be a completed investigation on the same upload with verified results. TRACE resolves short follow-ups from its saved plan and rechecks the source fingerprint. A missing or cross-dataset parent returns 404. Unsupported questions return 422 without saving a turn. Each reply has a new ID, so replying twice to one turn preserves both branches.
+
+The conversation response contains `turns` with question metadata and findings, plus `results` for the requested investigation. Use the first turn's non-null `parent_id` to read older history. Resolve each turn's evidence IDs within that turn's results. The optional `reply_model` identifies model-assisted wording, and `follow_up` is a suggested next question. Neither field is required for older results.
 
 Use a dataset UUID and a question such as `{"dataset_id":"01234567-1234-4123-8123-0123456789ab","question":"Average of price"}`. The results endpoint links each finding to a saved measurement by ID. Decimal statistics and evidence values are JSON strings to preserve precision.
 

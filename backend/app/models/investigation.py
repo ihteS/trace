@@ -18,6 +18,7 @@ class Investigation(Base):
     __tablename__ = "investigations"
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     dataset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("datasets.id"), index=True)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("investigations.id"), index=True)
     user_query: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
     workflow_state: Mapped[dict] = mapped_column(JSON, default=dict)

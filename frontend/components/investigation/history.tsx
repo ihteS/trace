@@ -8,7 +8,7 @@ export function History({ items, datasets }: { items: Investigation[]; datasets:
     <Link href={`/investigations/${item.id}`} className="list-row" key={item.id}>
       <div className="row-main">
         <strong>{item.user_query}</strong>
-        <small>{names.get(item.dataset_id)} · {new Date(item.created_at).toLocaleString()}</small>
+        <small>{item.parent_id && "Reply · "}{names.get(item.dataset_id)} · {new Date(item.created_at).toLocaleString()}</small>
       </div>
       <Status value={item.status}/>
     </Link>)}</div>;

@@ -13,7 +13,7 @@ export default function InvestigationsPage() {
   return <>
     <div className="page-heading">
       <div><p className="eyebrow">RESEARCH HISTORY</p><h1>Investigations</h1>
-        <p>Reopen a saved question to review its answer and evidence.</p></div>
+        <p>Open a saved question to continue its conversation or review the evidence.</p></div>
       <Link className="button primary" href="/datasets">Choose a dataset</Link>
     </div>
     <Panel title="Investigation history">

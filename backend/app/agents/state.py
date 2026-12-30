@@ -21,10 +21,23 @@ class Proposal(BaseModel):
     value: str = Field(max_length=240)
 
 
+class ReplyDraft(BaseModel):
+    """Constrained language choices, checked against this turn's verified options."""
+
+    model_config = ConfigDict(extra="forbid")
+    detail: str
+    suggestion: str
+
+
 class InvestigationState(TypedDict, total=False):
     """Typed workflow inputs and evidence-backed outputs."""
 
     profile: ProfileMetadata
+    previous: AnalysisPlan
+    previous_groups: list[str]
+    explain: bool
+    reply_model: str
+    follow_up: str
     plan: AnalysisPlan
     path: Path
     matched_rows: int

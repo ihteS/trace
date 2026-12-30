@@ -15,8 +15,9 @@ export default function SettingsPage() {
       </Panel>
       <Panel title="Calculations">
         <p className="muted mb-4">Local folder questions use column names and filters directly in the browser. They never go to the AI service.</p>
-        <p className="muted">{hosted ? "TRACE handles structured questions directly. For other questions, a small Qwen model runs on the TRACE server using your question, column names and types."
-          : "Local AI reads your question, column names and types."} TRACE checks the requested calculation and runs it against the uploaded file.</p>
+        <p className="muted">Qwen runs {hosted ? "on the TRACE server" : "locally"} to interpret questions and help phrase replies.
+          It sees your question, column names, types and approved wording options. TRACE calculates each answer from the uploaded file.
+          Follow-ups reuse the previous calculation on that file.</p>
         <p className="muted mt-4">CSV files must use UTF-8 and commas. For Excel, TRACE reads the first worksheet. Replace formulas with values before uploading.</p>
       </Panel>
     </div>

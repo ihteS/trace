@@ -1,5 +1,5 @@
 import {
-  datasetListSchema, datasetSchema, investigationListSchema, investigationResultsSchema,
+  conversationSchema, datasetListSchema, datasetSchema, investigationListSchema, investigationResultsSchema,
   investigationSchema, profileSchema, reportSchema,
 } from "./schemas";
 
@@ -35,11 +35,14 @@ export const api = {
     body.append("file", file);
     return datasetSchema.parse(await request("/datasets/upload", { method: "POST", body }));
   },
-  investigate: async (dataset_id: string, question: string) => investigationSchema.parse(
+  investigate: async (dataset_id: string, question: string, parent_id?: string) => investigationSchema.parse(
     await request("/investigations", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dataset_id, question }),
+      body: JSON.stringify({ dataset_id, question, parent_id }),
     })
+  ),
+  conversation: async (id: string) => conversationSchema.parse(
+    await request(`/investigations/${encodeURIComponent(id)}/conversation`)
   ),
   investigations: async () => investigationListSchema.parse(await request("/investigations")),
   investigation: async (id: string) => investigationSchema.parse(await request(`/investigations/${encodeURIComponent(id)}`)),

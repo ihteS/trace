@@ -58,3 +58,11 @@ async def test_hosted_records_survive_fresh_repositories(tmp_path, monkeypatch):
     retrieved = await BlobInvestigations().get(run.id)
     assert retrieved.workflow_state == run.workflow_state
     assert retrieved.dataset_id == saved.id
+    reply = await BlobInvestigations().add(Investigation(
+        dataset_id=dataset.id, parent_id=run.id, user_query="And the average?", status="complete",
+        findings=[], workflow_state={}, execution_metadata={},
+    ))
+    reopened = await BlobInvestigations().lineage(reply.id)
+    assert [turn.id for turn in reopened] == [run.id, reply.id]
+    assert reopened[0].parent_id is None
+    assert reopened[1].parent_id == run.id
